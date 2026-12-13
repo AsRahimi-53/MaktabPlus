@@ -1,0 +1,556 @@
+{
+  "entities": {
+    "SchoolLicense": {
+      "title": "SchoolLicense",
+      "description": "Licensed school or madrasa activation record managed by Super Admin and verified once per device.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 16,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic SHA-256 hex digest of normalized province|district|schoolName|uniqueCode"
+        },
+        "province": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Province name in Pashto, Dari, or English"
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "District name in Pashto, Dari, or English"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Registered school or madrasa name"
+        },
+        "institutionType": {
+          "type": "string",
+          "enum": ["School", "Madrasa"],
+          "description": "Whether the center is a School or Madrasa"
+        },
+        "levelType": {
+          "type": "string",
+          "enum": ["Primary", "Secondary", "HighSchool", "Madrasa", "DarulUloom"],
+          "description": "Educational level of the institution"
+        },
+        "uniqueCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "description": "Unique license activation code assigned to the customer school"
+        },
+        "adminUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Initial local admin username provisioned for the school"
+        },
+        "adminPassword": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "description": "Initial local admin setup passcode provisioned for the school"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Suspended", "Expired"],
+          "description": "Current subscription status"
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Subscription plan label"
+        },
+        "feeAmount": {
+          "type": "number",
+          "description": "Net license fee paid in local currency after referral discount"
+        },
+        "baseFeeAmount": {
+          "type": "number",
+          "description": "Standard license fee before discount"
+        },
+        "discountPercent": {
+          "type": "number",
+          "description": "Discount percentage applied to this school (0-100)"
+        },
+        "discountAmount": {
+          "type": "number",
+          "description": "Discount amount deducted from baseFeeAmount"
+        },
+        "referralCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$",
+          "description": "Shareable referral code assigned to this school"
+        },
+        "referredByCode": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional referral code used when registering this school"
+        },
+        "referredByLicenseId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "License ID of the referring school if referred"
+        },
+        "referrerRewardPercent": {
+          "type": "number",
+          "description": "Fee discount percentage earned by the referring school"
+        },
+        "referrerRewardAmount": {
+          "type": "number",
+          "description": "Fee discount amount earned by the referring school"
+        },
+        "referralRewardSettled": {
+          "type": "boolean",
+          "description": "Whether the referrer school's earned fee discount has been applied/settled"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional Shamsi expiration date (YYYY-MM-DD) or empty for lifetime"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional administrative notes"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the Super Admin who created the record"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "id",
+        "province",
+        "district",
+        "schoolName",
+        "institutionType",
+        "levelType",
+        "uniqueCode",
+        "adminUsername",
+        "adminPassword",
+        "status",
+        "planName",
+        "feeAmount",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Publicly verifiable referral lookup keyed by uppercase referral code without exposing school PII or full license list.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "licenseId": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "province": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "invitedCount": {
+          "type": "integer"
+        },
+        "totalEarnedDiscount": {
+          "type": "number"
+        },
+        "settledDiscount": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "licenseId",
+        "schoolName",
+        "province",
+        "isActive",
+        "invitedCount",
+        "totalEarnedDiscount",
+        "settledDiscount",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferralSettings": {
+      "title": "ReferralSettings",
+      "description": "Global pricing and referral discount percentages configured by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["global"]
+        },
+        "defaultBaseFee": {
+          "type": "number"
+        },
+        "buyerDiscountPercent": {
+          "type": "number"
+        },
+        "referrerDiscountPercent": {
+          "type": "number"
+        },
+        "currencyLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "defaultBaseFee",
+        "buyerDiscountPercent",
+        "referrerDiscountPercent",
+        "currencyLabel",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "RegistrationRequest": {
+      "title": "RegistrationRequest",
+      "description": "New school registration inquiry submitted on initial setup with optional referral code for Super Admin review and licensing.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "province": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "institutionType": {
+          "type": "string",
+          "enum": ["School", "Madrasa"]
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "referralCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "baseFeeAmount": {
+          "type": "number"
+        },
+        "discountPercent": {
+          "type": "number"
+        },
+        "netFeeAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "province",
+        "district",
+        "schoolName",
+        "institutionType",
+        "contactPhone",
+        "referralCode",
+        "baseFeeAmount",
+        "discountPercent",
+        "netFeeAmount",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Super admin authorization document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "SchoolWorkspace": {
+      "title": "SchoolWorkspace",
+      "description": "Synced institution workspace snapshot keyed by the 64-char SHA-256 license hash so school profiles, accounts, and records roam across mobile and desktop devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "64-char SHA-256 hex digest matching licensed_schools/{licenseId}"
+        },
+        "licenseId": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Reference to the active SchoolLicense ID"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "province": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "schoolCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Workspace payload schema version"
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "UTC ISO timestamp of the latest client edit synced to Firestore"
+        },
+        "workspace": {
+          "type": "object",
+          "description": "Native Firestore Map holding all AppDatabase arrays (schools, schoolYears, users, roles, personnel, students, classes, grades, studentEvaluations, finance, etc.)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "licenseId",
+        "schoolName",
+        "province",
+        "district",
+        "schoolCode",
+        "schemaVersion",
+        "clientUpdatedAt",
+        "workspace",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyRecordBatch": {
+      "title": "DailyRecordBatch",
+      "description": "Grouped per-class/per-date batch document collapsing multiple student attendance, personnel attendance, or evaluation marks into a single Firestore write.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^(sa|pa|ce|bd)_[a-f0-9]{16}_[a-zA-Z0-9_\\-]+$"
+        },
+        "licenseId": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["student_attendance", "personnel_attendance", "continuous_eval", "bulk_distribution"]
+        },
+        "schoolYearId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "classSectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "recordCount": {
+          "type": "integer"
+        },
+        "entries": {
+          "type": "object",
+          "description": "Map keyed by student/personnel ID storing the status, scores, and notes for that class/date"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "licenseId",
+        "kind",
+        "schoolYearId",
+        "classSectionId",
+        "date",
+        "recordCount",
+        "entries",
+        "updatedBy",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/licensed_schools/{licenseId}": {
+      "schema": { "$ref": "#/entities/SchoolLicense" },
+      "description": "Registered school/madrasa licenses created by Super Admin and verified via exact 4-field SHA-256 lookup ID."
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCode" },
+      "description": "Exact-code referral validation and aggregate discount counters."
+    },
+    "/referral_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ReferralSettings" },
+      "description": "Global pricing and referral discount percentages."
+    },
+    "/registration_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/RegistrationRequest" },
+      "description": "Pending new-school registration inquiries with optional referral code."
+    },
+    "/school_workspaces/{licenseId}": {
+      "schema": { "$ref": "#/entities/SchoolWorkspace" },
+      "description": "Per-school synced database snapshot enabling cross-device school & account sign-in."
+    },
+    "/daily_record_batches/{batchId}": {
+      "schema": { "$ref": "#/entities/DailyRecordBatch" },
+      "description": "Single-document per class/date batch records minimizing Firestore write operations."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Explicitly authorized Super Admin UIDs."
+    }
+  }
+}

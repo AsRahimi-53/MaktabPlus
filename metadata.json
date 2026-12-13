@@ -1,0 +1,8 @@
+{
+  "name": "MaktabPro — School & Madrasa Offline Management",
+  "description": "Offline-first trilingual (Pashto, Dari, English) desktop management system for schools and madrasas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

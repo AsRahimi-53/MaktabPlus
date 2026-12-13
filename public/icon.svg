@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460" width="600" height="460">
+  <defs>
+    <!-- Royal Navy Blue Gradient -->
+    <linearGradient id="navyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0B3B66"/>
+      <stop offset="100%" stop-color="#082B4C"/>
+    </linearGradient>
+
+    <!-- Metallic Gold Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DFB13E"/>
+      <stop offset="50%" stop-color="#C89526"/>
+      <stop offset="100%" stop-color="#A87A18"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="600" height="460" rx="64" fill="#FFFFFF"/>
+
+  <!-- ICON MARK -->
+  <g id="maktabplus-icon" transform="translate(4, 6)">
+    <!-- Left & Right Gold Outer Arcs -->
+    <path d="M 176 116 C 142 150, 130 194, 133 236 C 139 198, 155 166, 176 143 Z" fill="url(#goldGrad)"/>
+    <path d="M 416 116 C 450 150, 462 194, 459 236 C 453 198, 437 166, 416 143 Z" fill="url(#goldGrad)"/>
+
+    <!-- Graduation Cap Top Diamond -->
+    <polygon points="296,36 163,92 296,148 429,92" fill="url(#navyGrad)"/>
+
+    <!-- Graduation Cap Tassel (Left) -->
+    <rect x="190" y="96" width="5" height="22" fill="url(#navyGrad)"/>
+    <circle cx="192.5" cy="118" r="4" fill="url(#navyGrad)"/>
+    <path d="M 188 121 L 197 121 L 200 144 L 185 144 Z" fill="url(#navyGrad)"/>
+
+    <!-- Graduation Cap Base & Integrated Checkmark -->
+    <path d="M 218 117 L 218 164 C 218 182, 260 198, 296 212 C 332 198, 374 182, 374 164 L 374 117 L 296 150 Z" fill="url(#navyGrad)"/>
+
+    <!-- Bold Checkmark Cutout -->
+    <path d="M 255 151 L 273 135 L 296 159 L 423 48 L 430 55 L 296 184 Z" fill="#FFFFFF"/>
+
+    <!-- Checkmark Tip Extending Above Cap -->
+    <polygon points="366,104 423,48 430,55 374,115" fill="url(#navyGrad)"/>
+
+    <!-- Open Book: Left & Right Gold Inner Pages -->
+    <path d="M 192 158 C 232 160, 266 175, 286 198 C 261 181, 227 171, 198 171 L 183 236 C 223 238, 261 251, 288 273 C 258 258, 218 248, 163 248 Z" fill="url(#goldGrad)"/>
+    <path d="M 400 158 C 360 160, 326 175, 306 198 C 331 181, 365 171, 394 171 L 409 236 C 369 238, 331 251, 304 273 C 334 258, 374 248, 429 248 Z" fill="url(#goldGrad)"/>
+
+    <!-- Open Book: Navy Outer Cover & Center Spine -->
+    <path d="M 173 177 L 154 182 L 122 287 C 196 280, 253 292, 285 316 C 292 321, 300 321, 307 316 C 339 292, 396 280, 470 287 L 438 182 L 419 177 L 446 266 C 388 261, 336 273, 303 298 L 303 198 L 289 198 L 289 298 C 256 273, 204 261, 146 266 Z" fill="url(#navyGrad)"/>
+  </g>
+
+  <!-- WORDMARK: Maktab (Navy) + Plus (Gold) -->
+  <text x="300" y="405" text-anchor="middle" font-family="'Segoe UI', 'Liberation Sans', 'Helvetica Neue', Arial, sans-serif" font-size="66" font-weight="800" letter-spacing="-0.5">
+    <tspan fill="url(#navyGrad)">Maktab</tspan><tspan fill="url(#goldGrad)">Plus</tspan>
+  </text>
+</svg>

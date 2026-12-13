@@ -1,0 +1,689 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLicenseHash(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidReferralCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'salamraihan53@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasActiveLicense(licenseId) {
+      return isValidLicenseHash(licenseId)
+        && exists(/databases/$(database)/documents/licensed_schools/$(licenseId))
+        && get(/databases/$(database)/documents/licensed_schools/$(licenseId)).data.status == 'Active';
+    }
+
+    // Validation blueprint: SchoolLicense
+    function isValidSchoolLicense(data) {
+      return data.keys().hasAll([
+          'id',
+          'province',
+          'district',
+          'schoolName',
+          'institutionType',
+          'levelType',
+          'uniqueCode',
+          'adminUsername',
+          'adminPassword',
+          'status',
+          'planName',
+          'feeAmount',
+          'baseFeeAmount',
+          'discountPercent',
+          'discountAmount',
+          'referralCode',
+          'referredByCode',
+          'referredByLicenseId',
+          'referrerRewardPercent',
+          'referrerRewardAmount',
+          'referralRewardSettled',
+          'expiresAt',
+          'notes',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'province',
+          'district',
+          'schoolName',
+          'institutionType',
+          'levelType',
+          'uniqueCode',
+          'adminUsername',
+          'adminPassword',
+          'status',
+          'planName',
+          'feeAmount',
+          'baseFeeAmount',
+          'discountPercent',
+          'discountAmount',
+          'referralCode',
+          'referredByCode',
+          'referredByLicenseId',
+          'referrerRewardPercent',
+          'referrerRewardAmount',
+          'referralRewardSettled',
+          'expiresAt',
+          'notes',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidLicenseHash(data.id)
+        && data.province is string && data.province.size() >= 1 && data.province.size() <= 120
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 120
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 200
+        && data.institutionType in ['School', 'Madrasa']
+        && data.levelType in ['Primary', 'Secondary', 'HighSchool', 'Madrasa', 'DarulUloom']
+        && data.uniqueCode is string && data.uniqueCode.size() >= 4 && data.uniqueCode.size() <= 64
+        && data.adminUsername is string && data.adminUsername.size() >= 2 && data.adminUsername.size() <= 64
+        && data.adminPassword is string && data.adminPassword.size() >= 4 && data.adminPassword.size() <= 64
+        && data.status in ['Active', 'Suspended', 'Expired']
+        && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 80
+        && data.feeAmount is number && data.feeAmount >= 0 && data.feeAmount <= 100000000
+        && data.baseFeeAmount is number && data.baseFeeAmount >= 0 && data.baseFeeAmount <= 100000000
+        && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 100
+        && data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 100000000
+        && isValidReferralCode(data.referralCode)
+        && data.referredByCode is string && data.referredByCode.size() <= 32
+        && data.referredByLicenseId is string && data.referredByLicenseId.size() <= 64
+        && data.referrerRewardPercent is number && data.referrerRewardPercent >= 0 && data.referrerRewardPercent <= 100
+        && data.referrerRewardAmount is number && data.referrerRewardAmount >= 0 && data.referrerRewardAmount <= 100000000
+        && data.referralRewardSettled is bool
+        && data.expiresAt is string && data.expiresAt.size() <= 32
+        && data.notes is string && data.notes.size() <= 500
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: ReferralCode
+    function isValidReferralCodeDoc(data) {
+      return data.keys().hasAll([
+          'code',
+          'licenseId',
+          'schoolName',
+          'province',
+          'isActive',
+          'invitedCount',
+          'totalEarnedDiscount',
+          'settledDiscount',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'licenseId',
+          'schoolName',
+          'province',
+          'isActive',
+          'invitedCount',
+          'totalEarnedDiscount',
+          'settledDiscount',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidReferralCode(data.code)
+        && isValidLicenseHash(data.licenseId)
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 200
+        && data.province is string && data.province.size() >= 1 && data.province.size() <= 120
+        && data.isActive is bool
+        && data.invitedCount is int && data.invitedCount >= 0 && data.invitedCount <= 100000
+        && data.totalEarnedDiscount is number && data.totalEarnedDiscount >= 0 && data.totalEarnedDiscount <= 1000000000
+        && data.settledDiscount is number && data.settledDiscount >= 0 && data.settledDiscount <= 1000000000
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: ReferralSettings
+    function isValidReferralSettings(data) {
+      return data.keys().hasAll([
+          'id',
+          'defaultBaseFee',
+          'buyerDiscountPercent',
+          'referrerDiscountPercent',
+          'currencyLabel',
+          'ownerUid',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'defaultBaseFee',
+          'buyerDiscountPercent',
+          'referrerDiscountPercent',
+          'currencyLabel',
+          'ownerUid',
+          'updatedAt'
+        ])
+        && data.id == 'global'
+        && data.defaultBaseFee is number && data.defaultBaseFee >= 0 && data.defaultBaseFee <= 100000000
+        && data.buyerDiscountPercent is number && data.buyerDiscountPercent >= 0 && data.buyerDiscountPercent <= 100
+        && data.referrerDiscountPercent is number && data.referrerDiscountPercent >= 0 && data.referrerDiscountPercent <= 100
+        && data.currencyLabel is string && data.currencyLabel.size() >= 1 && data.currencyLabel.size() <= 32
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: RegistrationRequest
+    function isValidRegistrationRequest(data) {
+      return data.keys().hasAll([
+          'id',
+          'province',
+          'district',
+          'schoolName',
+          'institutionType',
+          'contactPhone',
+          'referralCode',
+          'baseFeeAmount',
+          'discountPercent',
+          'netFeeAmount',
+          'status',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'province',
+          'district',
+          'schoolName',
+          'institutionType',
+          'contactPhone',
+          'referralCode',
+          'baseFeeAmount',
+          'discountPercent',
+          'netFeeAmount',
+          'status',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.province is string && data.province.size() >= 1 && data.province.size() <= 120
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 120
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 200
+        && data.institutionType in ['School', 'Madrasa']
+        && data.contactPhone is string && data.contactPhone.size() <= 32
+        && data.referralCode is string && data.referralCode.size() <= 32
+        && (
+          data.referralCode == '' ||
+          (isValidReferralCode(data.referralCode) && exists(/databases/$(database)/documents/referral_codes/$(data.referralCode)))
+        )
+        && data.baseFeeAmount is number && data.baseFeeAmount >= 0 && data.baseFeeAmount <= 100000000
+        && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 100
+        && data.netFeeAmount is number && data.netFeeAmount >= 0 && data.netFeeAmount <= 100000000
+        && data.status in ['Pending', 'Approved', 'Rejected']
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: AdminUser
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.role == 'super_admin'
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: SchoolWorkspace (native Map/List structure)
+    function isValidWorkspaceMap(ws) {
+      return ws is map
+        && ws.keys().hasAll([
+          'schools',
+          'schoolYears',
+          'users',
+          'roles',
+          'students',
+          'personnel'
+        ])
+        && ws.keys().hasOnly([
+          'schools',
+          'schoolYears',
+          'systemSettings',
+          'positions',
+          'personnel',
+          'personnelEducation',
+          'personnelWorkHistory',
+          'personnelStatusHistory',
+          'personnelSubjects',
+          'students',
+          'studentGuardians',
+          'studentRelatives',
+          'studentAdmissions',
+          'studentEnrollments',
+          'studentStatusHistory',
+          'studentExitHistory',
+          'classes',
+          'sections',
+          'classSections',
+          'subjects',
+          'classSubjects',
+          'timetableSettings',
+          'timetablePeriods',
+          'teacherUnavailablePeriods',
+          'classUnavailablePeriods',
+          'subjectUnavailablePeriods',
+          'timetable',
+          'timetableVersions',
+          'studentAttendance',
+          'personnelAttendance',
+          'attendanceRules',
+          'exams',
+          'examSubjects',
+          'grades',
+          'gradeChanges',
+          'gradeRules',
+          'studentEvaluations',
+          'financeCategories',
+          'income',
+          'expenses',
+          'inventoryItems',
+          'inventoryReceipts',
+          'inventoryIssues',
+          'inventoryConsumption',
+          'inventoryDepreciation',
+          'libraryBooks',
+          'libraryTransactions',
+          'textbooks',
+          'textbookDistribution',
+          'textbookReturns',
+          'stationeryItems',
+          'stationeryDistribution',
+          'stationeryReturns',
+          'plans',
+          'planProgress',
+          'tasks',
+          'taskFollowUps',
+          'roles',
+          'permissions',
+          'rolePermissions',
+          'users',
+          'activityLogs',
+          'backups',
+          'attachments'
+        ])
+        && ws.schools is list && ws.schools.size() >= 1 && ws.schools.size() <= 10
+        && ws.schools[0] is map
+        && ws.schools[0].keys().hasAll(['Id', 'Name'])
+        && ws.schools[0].Id is string && ws.schools[0].Id.size() >= 1 && ws.schools[0].Id.size() <= 128
+        && ws.schools[0].Name is string && ws.schools[0].Name.size() >= 1 && ws.schools[0].Name.size() <= 200
+        && ws.schoolYears is list && ws.schoolYears.size() <= 100
+        && ws.users is list && ws.users.size() <= 500
+        && ws.roles is list && ws.roles.size() <= 50
+        && ws.students is list && ws.students.size() <= 10000
+        && ws.personnel is list && ws.personnel.size() <= 2000
+        && (!('studentEvaluations' in ws) || (ws.studentEvaluations is list && ws.studentEvaluations.size() <= 10000));
+    }
+
+    function isValidSchoolWorkspace(data) {
+      return data.keys().hasAll([
+          'id',
+          'licenseId',
+          'schoolName',
+          'province',
+          'district',
+          'schoolCode',
+          'schemaVersion',
+          'clientUpdatedAt',
+          'workspace',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'licenseId',
+          'schoolName',
+          'province',
+          'district',
+          'schoolCode',
+          'schemaVersion',
+          'clientUpdatedAt',
+          'workspace',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidLicenseHash(data.id)
+        && data.licenseId == data.id
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 200
+        && data.province is string && data.province.size() <= 120
+        && data.district is string && data.district.size() <= 120
+        && data.schoolCode is string && data.schoolCode.size() >= 1 && data.schoolCode.size() <= 64
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() >= 1 && data.clientUpdatedAt.size() <= 64
+        && isValidWorkspaceMap(data.workspace)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: DailyRecordBatch
+    function isValidBatchId(batchId) {
+      return isValidId(batchId)
+        && batchId.matches('^(sa|pa|ce|bd)_[a-f0-9]{16}_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDailyRecordBatch(data) {
+      return data.keys().hasAll([
+          'id',
+          'licenseId',
+          'kind',
+          'schoolYearId',
+          'classSectionId',
+          'date',
+          'recordCount',
+          'entries',
+          'updatedBy',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'licenseId',
+          'kind',
+          'schoolYearId',
+          'classSectionId',
+          'date',
+          'recordCount',
+          'entries',
+          'updatedBy',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidBatchId(data.id)
+        && isValidLicenseHash(data.licenseId)
+        && data.kind in ['student_attendance', 'personnel_attendance', 'continuous_eval', 'bulk_distribution']
+        && data.schoolYearId is string && data.schoolYearId.size() <= 128
+        && data.classSectionId is string && data.classSectionId.size() >= 1 && data.classSectionId.size() <= 128
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 32
+        && data.recordCount is int && data.recordCount >= 0 && data.recordCount <= 2000
+        && data.entries is map && data.entries.size() <= 2000
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() >= 1 && data.clientUpdatedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Registered school/madrasa licenses
+    match /licensed_schools/{licenseId} {
+      // Customers may only verify an exact 64-char SHA-256 hash of (province|district|schoolName|uniqueCode).
+      // Listing/enumeration is restricted exclusively to the verified Super Admin.
+      allow get: if isSuperAdmin() || isValidLicenseHash(licenseId);
+      allow list: if isSuperAdmin();
+
+      allow create: if isSuperAdmin()
+        && isValidLicenseHash(licenseId)
+        && isValidSchoolLicense(incoming())
+        && incoming().id == licenseId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSuperAdmin()
+        && isValidLicenseHash(licenseId)
+        && isValidSchoolLicense(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'province',
+          'district',
+          'schoolName',
+          'institutionType',
+          'levelType',
+          'uniqueCode',
+          'adminUsername',
+          'adminPassword',
+          'status',
+          'planName',
+          'feeAmount',
+          'baseFeeAmount',
+          'discountPercent',
+          'discountAmount',
+          'referralCode',
+          'referredByCode',
+          'referredByLicenseId',
+          'referrerRewardPercent',
+          'referrerRewardAmount',
+          'referralRewardSettled',
+          'expiresAt',
+          'notes',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSuperAdmin() && isValidLicenseHash(licenseId);
+    }
+
+    // Public exact-code referral lookup + aggregate stats (no listing or school PII exposure)
+    match /referral_codes/{code} {
+      allow get: if isSuperAdmin() || isValidReferralCode(code);
+      allow list: if isSuperAdmin();
+
+      allow create: if isSuperAdmin()
+        && isValidReferralCode(code)
+        && isValidReferralCodeDoc(incoming())
+        && incoming().code == code
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSuperAdmin()
+        && isValidReferralCode(code)
+        && isValidReferralCodeDoc(incoming())
+        && incoming().code == existing().code
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'licenseId',
+          'schoolName',
+          'province',
+          'isActive',
+          'invitedCount',
+          'totalEarnedDiscount',
+          'settledDiscount',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSuperAdmin() && isValidReferralCode(code);
+    }
+
+    // Global fee & referral percentage settings
+    match /referral_settings/{settingId} {
+      allow get: if settingId == 'global';
+      allow list: if isSuperAdmin();
+
+      allow create: if isSuperAdmin()
+        && settingId == 'global'
+        && isValidReferralSettings(incoming())
+        && incoming().id == 'global'
+        && incoming().ownerUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSuperAdmin()
+        && settingId == 'global'
+        && isValidReferralSettings(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'defaultBaseFee',
+          'buyerDiscountPercent',
+          'referrerDiscountPercent',
+          'currencyLabel',
+          'ownerUid',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // School self-registration inquiries with optional referral code (PII strictly readable only by Super Admin)
+    match /registration_requests/{requestId} {
+      allow get, list: if isSuperAdmin();
+
+      allow create: if isValidId(requestId)
+        && isValidRegistrationRequest(incoming())
+        && incoming().id == requestId
+        && incoming().status == 'Pending'
+        && (
+          incoming().referralCode == '' ||
+          get(/databases/$(database)/documents/referral_codes/$(incoming().referralCode)).data.invitedCount < 5
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSuperAdmin()
+        && isValidId(requestId)
+        && isValidRegistrationRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'notes',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSuperAdmin() && isValidId(requestId);
+    }
+
+    // Synced per-school workspace databases (cross-device school & account access)
+    match /school_workspaces/{licenseId} {
+      allow get: if isSuperAdmin() || hasActiveLicense(licenseId);
+      allow list: if isSuperAdmin();
+
+      allow create: if isValidLicenseHash(licenseId)
+        && isValidSchoolWorkspace(incoming())
+        && incoming().id == licenseId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || hasActiveLicense(licenseId));
+
+      allow update: if isValidLicenseHash(licenseId)
+        && isValidSchoolWorkspace(incoming())
+        && incoming().id == existing().id
+        && incoming().licenseId == existing().licenseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName',
+          'province',
+          'district',
+          'schoolCode',
+          'schemaVersion',
+          'clientUpdatedAt',
+          'workspace',
+          'updatedAt'
+        ])
+        && (isSuperAdmin() || hasActiveLicense(licenseId));
+
+      allow delete: if isSuperAdmin() && isValidLicenseHash(licenseId);
+    }
+
+    // Grouped per-class/per-date daily attendance & bulk evaluation batches (1 document per class/date)
+    match /daily_record_batches/{batchId} {
+      allow get: if isSuperAdmin() || (
+        isValidBatchId(batchId) && (
+          !exists(/databases/$(database)/documents/daily_record_batches/$(batchId)) ||
+          hasActiveLicense(existing().licenseId)
+        )
+      );
+      allow list: if isSuperAdmin() || (
+        request.query.limit <= 200 &&
+        resource.data.licenseId is string &&
+        hasActiveLicense(resource.data.licenseId)
+      );
+
+      allow create: if isValidBatchId(batchId)
+        && isValidDailyRecordBatch(incoming())
+        && incoming().id == batchId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || hasActiveLicense(incoming().licenseId));
+
+      allow update: if isValidBatchId(batchId)
+        && isValidDailyRecordBatch(incoming())
+        && incoming().id == existing().id
+        && incoming().licenseId == existing().licenseId
+        && incoming().kind == existing().kind
+        && incoming().classSectionId == existing().classSectionId
+        && incoming().date == existing().date
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolYearId',
+          'recordCount',
+          'entries',
+          'updatedBy',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && (isSuperAdmin() || hasActiveLicense(existing().licenseId));
+
+      allow delete: if isSuperAdmin() && isValidBatchId(batchId);
+    }
+
+    // Explicit Super Admin registry
+    match /admins/{userId} {
+      allow get: if isSuperAdmin() || (isVerifiedUser() && request.auth.uid == userId);
+      allow list: if false;
+      allow create: if isSuperAdmin()
+        && isValidId(userId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSuperAdmin() && isValidId(userId);
+    }
+
+    // Connection check document (explicit deny prevents accidental open reads)
+    match /test/connection {
+      allow read, write: if false;
+    }
+  }
+}

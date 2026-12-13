@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-size: 17px;
+  }
+
+  @media screen and (min-width: 1024px) {
+    html {
+      font-size: 18.5px;
+    }
+  }
+
+  @media screen and (min-width: 1440px) {
+    html {
+      font-size: 19.5px;
+    }
+  }
+
+  html[lang="en"] {
+    font-family: 'Plus Jakarta Sans', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', 'Vazirmatn', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media screen {
+  #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-\[10px\] {
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-\[11px\] {
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+
+  #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-xs {
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-sm {
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+}
+
+@media print {
+  html {
+    font-size: 16px !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
+  body[data-print-sheet="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-sheet="true"] > .print-sheet-portal {
+    display: block !important;
+  }
+  body[data-print-bulk="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-bulk="true"] > .bulk-print-portal {
+    display: block !important;
+  }
+  body[data-print-single-timetable="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-single-timetable="true"] > .single-timetable-print-portal {
+    display: block !important;
+  }
+  body[data-print-idcards="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-idcards="true"] > .idcards-print-portal {
+    display: block !important;
+  }
+  body[data-print-report-card="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-report-card="true"] > .report-card-print-portal {
+    display: block !important;
+  }
+  body[data-print-attendance="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-attendance="true"] > .attendance-print-portal {
+    display: block !important;
+  }
+  body[data-print-eval-report="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-eval-report="true"] > .eval-report-print-portal {
+    display: block !important;
+  }
+  .single-page-sheet {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .bulk-print-page,
+  .idcards-print-page {
+    break-after: page;
+    page-break-after: always;
+  }
+  .bulk-print-page:last-child,
+  .idcards-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
