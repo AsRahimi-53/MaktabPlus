@@ -72,6 +72,12 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run electron:build:win
 
+      - name: Build Windows app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run electron:build:win
+
+
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
