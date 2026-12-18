@@ -18,6 +18,16 @@ on:
           - windows
           - windows-and-linux
           - all
+      publish_release:
+        description: 'Create or update a GitHub Release on manual run'
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: 'Release tag for manual publish (e.g. v1.0.0)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -93,15 +103,15 @@ jobs:
           if ($installer.Length -lt 1MB) {
             throw "Setup installer '$($installer.Name)' is unexpectedly small ($($installer.Length) bytes)."
           }
-
           $installerHash = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           Add-Content -Path $env:GITHUB_OUTPUT -Value "installer_sha256=$installerHash"
-
           $zipPath = Join-Path $PWD 'release/MaktabPlus-Windows.zip'
           $extractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-zip-check'
+          if (Test-Path $extractPath) {
+            Remove-Item $extractPath -Recurse -Force
+          }
           Compress-Archive -Path $installer.FullName -DestinationPath $zipPath -Force
           Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
-
           $zipFiles = @(Get-ChildItem -Path $extractPath -File)
           if ($zipFiles.Count -ne 1 -or $zipFiles[0].Name -ne $installer.Name) {
             throw 'MaktabPlus-Windows.zip must contain only the Setup installer.'
@@ -140,11 +150,12 @@ jobs:
           if ($artifactFiles.Count -ne 1 -or $artifactFiles[0].Name -ne 'MaktabPlus-Windows.zip') {
             throw 'The downloaded Windows artifact must contain only MaktabPlus-Windows.zip.'
           }
-
           $zipPath = $artifactFiles[0].FullName
           $zipExtractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-artifact-zip-check'
+          if (Test-Path $zipExtractPath) {
+            Remove-Item $zipExtractPath -Recurse -Force
+          }
           Expand-Archive -Path $zipPath -DestinationPath $zipExtractPath -Force
-
           $installers = @(Get-ChildItem -Path $zipExtractPath -Filter 'MaktabPlus-Setup-*.exe' -File)
           $zipFiles = @(Get-ChildItem -Path $zipExtractPath -File)
           if ($installers.Count -ne 1 -or $zipFiles.Count -ne 1) {
@@ -225,18 +236,45 @@ jobs:
       - verify-windows-artifact
       - build-linux
       - build-macos
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.build-windows.result == 'success' && needs.verify-windows-artifact.result == 'success'
+    if: >-
+      always() &&
+      needs.build-windows.result == 'success' &&
+      needs.verify-windows-artifact.result == 'success' &&
+      (needs.build-linux.result == 'success' || needs.build-linux.result == 'skipped') &&
+      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        (github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release == true)
+      )
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
+      - name: Validate manual release tag
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [[ ! "$TAG" =~ ^v.+ ]]; then
+            echo "For manual release publishing, release_tag must start with 'v' (e.g. v1.0.0)."
+            exit 1
+          fi
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
+          pattern: MaktabPlus-*
+          merge-multiple: true
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          name: MaktabPlus ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
           generate_release_notes: true
-          files: release-assets/**/*
+          files: |
+            release-assets/MaktabPlus-Windows.zip
+            release-assets/*.AppImage
+            release-assets/*.deb
+            release-assets/*.dmg
