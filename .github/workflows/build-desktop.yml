@@ -102,7 +102,7 @@ jobs:
 
           $manifestPath = Join-Path $PWD 'release/SHA256SUMS.txt'
           $zipInputs = @($files | ForEach-Object { $_.FullName }) + @($manifestPath)
-          $zipPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows.zip'
+          $zipPath = Join-Path $PWD 'release/MaktabPlus-Windows.zip'
           $extractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-zip-check'
           Compress-Archive -Path $zipInputs -DestinationPath $zipPath -Force
           Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
@@ -128,6 +128,7 @@ jobs:
           name: MaktabPlus-Windows
           path: |
             release/*.exe
+            release/MaktabPlus-Windows.zip
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -179,6 +180,37 @@ jobs:
 
           if ($checksums.Count -ne 2) {
             throw "Expected exactly two checksum entries; found $($checksums.Count)."
+          }
+
+          $zipPath = Join-Path $artifactPath 'MaktabPlus-Windows.zip'
+          if (-not (Test-Path -Path $zipPath -PathType Leaf)) {
+            throw 'MaktabPlus-Windows.zip is missing from the downloaded artifact.'
+          }
+          $zipExtractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-artifact-zip-check'
+          Expand-Archive -Path $zipPath -DestinationPath $zipExtractPath -Force
+
+          $zipManifestPath = Join-Path $zipExtractPath 'SHA256SUMS.txt'
+          if (-not (Test-Path -Path $zipManifestPath -PathType Leaf)) {
+            throw 'MaktabPlus-Windows.zip is missing SHA256SUMS.txt.'
+          }
+          if ((Get-Content -Path $zipManifestPath -Raw) -ne (Get-Content -Path $manifestPath -Raw)) {
+            throw 'The ZIP checksum manifest does not match the downloaded artifact manifest.'
+          }
+
+          foreach ($pattern in $patterns) {
+            $zipFiles = @(Get-ChildItem -Path $zipExtractPath -Filter $pattern -File)
+            if ($zipFiles.Count -ne 1) {
+              throw "Expected exactly one ZIP entry matching '$pattern'; found $($zipFiles.Count)."
+            }
+
+            $file = $zipFiles[0]
+            if (-not $checksums.ContainsKey($file.Name)) {
+              throw "No checksum found for ZIP entry '$($file.Name)'."
+            }
+            $actual = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $checksums[$file.Name]) {
+              throw "SHA256 mismatch for ZIP entry '$($file.Name)'."
+            }
           }
 
   build-linux:
