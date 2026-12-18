@@ -20,7 +20,7 @@ on:
           - all
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: desktop-build-${{ github.ref }}
@@ -67,16 +67,60 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
+      - name: Clean Windows release directory
+        shell: pwsh
+        run: |
+          if (Test-Path release) {
+            Remove-Item release -Recurse -Force
+          }
+
       - name: Build Windows Electron installers
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run electron:build:win
 
-      - name: Build Windows app
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run electron:build:win
+      - name: Verify Windows installers and create checksum manifest
+        shell: pwsh
+        run: |
+          $patterns = @('MaktabPlus-Setup-*.exe', 'MaktabPlus-Portable-*.exe')
+          $files = foreach ($pattern in $patterns) {
+            $matchedFiles = @(Get-ChildItem -Path release -Filter $pattern -File)
+            if ($matchedFiles.Count -ne 1) {
+              throw "Expected exactly one file matching '$pattern'; found $($matchedFiles.Count)."
+            }
+            if ($matchedFiles[0].Length -lt 1MB) {
+              throw "File '$($matchedFiles[0].Name)' is unexpectedly small ($($matchedFiles[0].Length) bytes)."
+            }
+            $matchedFiles[0]
+          }
 
+          $manifest = foreach ($file in $files) {
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $manifest | Set-Content -Path release/SHA256SUMS.txt -Encoding ascii
+
+          $manifestPath = Join-Path $PWD 'release/SHA256SUMS.txt'
+          $zipInputs = @($files | ForEach-Object { $_.FullName }) + @($manifestPath)
+          $zipPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows.zip'
+          $extractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-zip-check'
+          Compress-Archive -Path $zipInputs -DestinationPath $zipPath -Force
+          Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
+
+          foreach ($file in $files) {
+            $extractedFile = Join-Path $extractPath $file.Name
+            if (-not (Test-Path -Path $extractedFile -PathType Leaf)) {
+              throw "ZIP extraction is missing '$($file.Name)'."
+            }
+            $expected = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $actual = (Get-FileHash -Path $extractedFile -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) {
+              throw "ZIP integrity check failed for '$($file.Name)'."
+            }
+          }
+          if (-not (Test-Path -Path (Join-Path $extractPath 'SHA256SUMS.txt') -PathType Leaf)) {
+            throw 'ZIP extraction is missing SHA256SUMS.txt.'
+          }
 
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
@@ -84,8 +128,58 @@ jobs:
           name: MaktabPlus-Windows
           path: |
             release/*.exe
+            release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+  verify-windows-artifact:
+    name: Verify uploaded Windows artifact
+    needs: build-windows
+    runs-on: windows-latest
+    steps:
+      - name: Download Windows installers
+        uses: actions/download-artifact@v4
+        with:
+          name: MaktabPlus-Windows
+          path: downloaded-windows
+
+      - name: Verify extracted installers against checksum manifest
+        shell: pwsh
+        run: |
+          $artifactPath = 'downloaded-windows'
+          $manifestPath = Join-Path $artifactPath 'SHA256SUMS.txt'
+          if (-not (Test-Path -Path $manifestPath -PathType Leaf)) {
+            throw 'Checksum manifest is missing from the downloaded artifact.'
+          }
+
+          $checksums = @{}
+          foreach ($line in Get-Content -Path $manifestPath) {
+            if ($line -notmatch '^([0-9a-fA-F]{64})\s+(.+)$') {
+              throw "Invalid checksum manifest line: $line"
+            }
+            $checksums[$Matches[2]] = $Matches[1].ToLowerInvariant()
+          }
+
+          $patterns = @('MaktabPlus-Setup-*.exe', 'MaktabPlus-Portable-*.exe')
+          foreach ($pattern in $patterns) {
+            $files = @(Get-ChildItem -Path $artifactPath -Filter $pattern -File)
+            if ($files.Count -ne 1) {
+              throw "Expected exactly one extracted file matching '$pattern'; found $($files.Count)."
+            }
+
+            $file = $files[0]
+            if (-not $checksums.ContainsKey($file.Name)) {
+              throw "No checksum found for '$($file.Name)'."
+            }
+            $actual = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $checksums[$file.Name]) {
+              throw "SHA256 mismatch for '$($file.Name)'."
+            }
+          }
+
+          if ($checksums.Count -ne 2) {
+            throw "Expected exactly two checksum entries; found $($checksums.Count)."
+          }
 
   build-linux:
     name: Build Linux (AppImage & deb)
@@ -154,9 +248,12 @@ jobs:
     name: Create GitHub Release
     needs:
       - build-windows
+      - verify-windows-artifact
       - build-linux
       - build-macos
-    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-windows.result == 'success'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.build-windows.result == 'success' && needs.verify-windows-artifact.result == 'success'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Download build artifacts
