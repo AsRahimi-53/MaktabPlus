@@ -52,9 +52,11 @@ jobs:
         run: npm run build
 
   build-windows:
-    name: Build Windows (.exe Setup & Portable)
+    name: Build Windows installer
     needs: verify
     runs-on: windows-latest
+    outputs:
+      installer_sha256: ${{ steps.verify_installer.outputs.installer_sha256 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -79,138 +81,78 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run electron:build:win
 
-      - name: Verify Windows installers and create checksum manifest
+      - name: Verify Windows installer and create ZIP
+        id: verify_installer
         shell: pwsh
         run: |
-          $patterns = @('MaktabPlus-Setup-*.exe', 'MaktabPlus-Portable-*.exe')
-          $files = foreach ($pattern in $patterns) {
-            $matchedFiles = @(Get-ChildItem -Path release -Filter $pattern -File)
-            if ($matchedFiles.Count -ne 1) {
-              throw "Expected exactly one file matching '$pattern'; found $($matchedFiles.Count)."
-            }
-            if ($matchedFiles[0].Length -lt 1MB) {
-              throw "File '$($matchedFiles[0].Name)' is unexpectedly small ($($matchedFiles[0].Length) bytes)."
-            }
-            $matchedFiles[0]
+          $files = @(Get-ChildItem -Path release -Filter 'MaktabPlus-Setup-*.exe' -File)
+          if ($files.Count -ne 1) {
+            throw "Expected exactly one Setup installer; found $($files.Count)."
+          }
+          $installer = $files[0]
+          if ($installer.Length -lt 1MB) {
+            throw "Setup installer '$($installer.Name)' is unexpectedly small ($($installer.Length) bytes)."
           }
 
-          $manifest = foreach ($file in $files) {
-            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($file.Name)"
-          }
-          $manifest | Set-Content -Path release/SHA256SUMS.txt -Encoding ascii
+          $installerHash = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "installer_sha256=$installerHash"
 
-          $manifestPath = Join-Path $PWD 'release/SHA256SUMS.txt'
-          $zipInputs = @($files | ForEach-Object { $_.FullName }) + @($manifestPath)
           $zipPath = Join-Path $PWD 'release/MaktabPlus-Windows.zip'
           $extractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-zip-check'
-          Compress-Archive -Path $zipInputs -DestinationPath $zipPath -Force
+          Compress-Archive -Path $installer.FullName -DestinationPath $zipPath -Force
           Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
 
-          foreach ($file in $files) {
-            $extractedFile = Join-Path $extractPath $file.Name
-            if (-not (Test-Path -Path $extractedFile -PathType Leaf)) {
-              throw "ZIP extraction is missing '$($file.Name)'."
-            }
-            $expected = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            $actual = (Get-FileHash -Path $extractedFile -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne $expected) {
-              throw "ZIP integrity check failed for '$($file.Name)'."
-            }
+          $zipFiles = @(Get-ChildItem -Path $extractPath -File)
+          if ($zipFiles.Count -ne 1 -or $zipFiles[0].Name -ne $installer.Name) {
+            throw 'MaktabPlus-Windows.zip must contain only the Setup installer.'
           }
-          if (-not (Test-Path -Path (Join-Path $extractPath 'SHA256SUMS.txt') -PathType Leaf)) {
-            throw 'ZIP extraction is missing SHA256SUMS.txt.'
+          $zipInstallerHash = (Get-FileHash -Path $zipFiles[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($zipInstallerHash -ne $installerHash) {
+            throw 'Setup installer SHA256 mismatch after ZIP extraction.'
           }
 
-      - name: Upload Windows installers
+      - name: Upload Windows installer ZIP
         uses: actions/upload-artifact@v4
         with:
           name: MaktabPlus-Windows
-          path: |
-            release/*.exe
-            release/MaktabPlus-Windows.zip
-            release/SHA256SUMS.txt
+          path: release/MaktabPlus-Windows.zip
           if-no-files-found: error
           retention-days: 30
 
   verify-windows-artifact:
-    name: Verify uploaded Windows artifact
+    name: Verify uploaded Windows installer ZIP
     needs: build-windows
     runs-on: windows-latest
     steps:
-      - name: Download Windows installers
+      - name: Download Windows installer ZIP
         uses: actions/download-artifact@v4
         with:
           name: MaktabPlus-Windows
           path: downloaded-windows
 
-      - name: Verify extracted installers against checksum manifest
+      - name: Verify ZIP contents and installer checksum
         shell: pwsh
+        env:
+          EXPECTED_INSTALLER_SHA256: ${{ needs.build-windows.outputs.installer_sha256 }}
         run: |
           $artifactPath = 'downloaded-windows'
-          $manifestPath = Join-Path $artifactPath 'SHA256SUMS.txt'
-          if (-not (Test-Path -Path $manifestPath -PathType Leaf)) {
-            throw 'Checksum manifest is missing from the downloaded artifact.'
+          $artifactFiles = @(Get-ChildItem -Path $artifactPath -File)
+          if ($artifactFiles.Count -ne 1 -or $artifactFiles[0].Name -ne 'MaktabPlus-Windows.zip') {
+            throw 'The downloaded Windows artifact must contain only MaktabPlus-Windows.zip.'
           }
 
-          $checksums = @{}
-          foreach ($line in Get-Content -Path $manifestPath) {
-            if ($line -notmatch '^([0-9a-fA-F]{64})\s+(.+)$') {
-              throw "Invalid checksum manifest line: $line"
-            }
-            $checksums[$Matches[2]] = $Matches[1].ToLowerInvariant()
-          }
-
-          $patterns = @('MaktabPlus-Setup-*.exe', 'MaktabPlus-Portable-*.exe')
-          foreach ($pattern in $patterns) {
-            $files = @(Get-ChildItem -Path $artifactPath -Filter $pattern -File)
-            if ($files.Count -ne 1) {
-              throw "Expected exactly one extracted file matching '$pattern'; found $($files.Count)."
-            }
-
-            $file = $files[0]
-            if (-not $checksums.ContainsKey($file.Name)) {
-              throw "No checksum found for '$($file.Name)'."
-            }
-            $actual = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne $checksums[$file.Name]) {
-              throw "SHA256 mismatch for '$($file.Name)'."
-            }
-          }
-
-          if ($checksums.Count -ne 2) {
-            throw "Expected exactly two checksum entries; found $($checksums.Count)."
-          }
-
-          $zipPath = Join-Path $artifactPath 'MaktabPlus-Windows.zip'
-          if (-not (Test-Path -Path $zipPath -PathType Leaf)) {
-            throw 'MaktabPlus-Windows.zip is missing from the downloaded artifact.'
-          }
+          $zipPath = $artifactFiles[0].FullName
           $zipExtractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-artifact-zip-check'
           Expand-Archive -Path $zipPath -DestinationPath $zipExtractPath -Force
 
-          $zipManifestPath = Join-Path $zipExtractPath 'SHA256SUMS.txt'
-          if (-not (Test-Path -Path $zipManifestPath -PathType Leaf)) {
-            throw 'MaktabPlus-Windows.zip is missing SHA256SUMS.txt.'
+          $installers = @(Get-ChildItem -Path $zipExtractPath -Filter 'MaktabPlus-Setup-*.exe' -File)
+          $zipFiles = @(Get-ChildItem -Path $zipExtractPath -File)
+          if ($installers.Count -ne 1 -or $zipFiles.Count -ne 1) {
+            throw 'MaktabPlus-Windows.zip must contain exactly one Setup installer and no other files.'
           }
-          if ((Get-Content -Path $zipManifestPath -Raw) -ne (Get-Content -Path $manifestPath -Raw)) {
-            throw 'The ZIP checksum manifest does not match the downloaded artifact manifest.'
-          }
-
-          foreach ($pattern in $patterns) {
-            $zipFiles = @(Get-ChildItem -Path $zipExtractPath -Filter $pattern -File)
-            if ($zipFiles.Count -ne 1) {
-              throw "Expected exactly one ZIP entry matching '$pattern'; found $($zipFiles.Count)."
-            }
-
-            $file = $zipFiles[0]
-            if (-not $checksums.ContainsKey($file.Name)) {
-              throw "No checksum found for ZIP entry '$($file.Name)'."
-            }
-            $actual = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne $checksums[$file.Name]) {
-              throw "SHA256 mismatch for ZIP entry '$($file.Name)'."
-            }
+          $actual = (Get-FileHash -Path $installers[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:EXPECTED_INSTALLER_SHA256) {
+            throw 'Setup installer SHA256 mismatch after artifact upload/download.'
           }
 
   build-linux:
