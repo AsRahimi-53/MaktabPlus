@@ -57,7 +57,7 @@ jobs:
         run: npm run build
 
   build-windows:
-    name: Build Windows (.exe Setup & Portable)
+    name: Build Windows (.exe Setup)
     needs: verify
     runs-on: windows-latest
     steps:
@@ -78,54 +78,44 @@ jobs:
           if (Test-Path dist) { Remove-Item -Recurse -Force dist }
           if (Test-Path release) { Remove-Item -Recurse -Force release }
 
-      - name: Build Windows Electron installers
+      - name: Build Windows Electron installer
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run electron:build:win
 
-      - name: Verify Windows installer integrity & generate SHA-256 checksums
+      - name: Verify Windows installer integrity & generate SHA-256 checksum
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = Get-ChildItem -Path release -Filter 'MaktabPlus-Setup-*.exe' | Select-Object -First 1
-          $portable = Get-ChildItem -Path release -Filter 'MaktabPlus-Portable-*.exe' | Select-Object -First 1
 
           if (-not $setup) { throw 'MaktabPlus-Setup-*.exe was not generated.' }
-          if (-not $portable) { throw 'MaktabPlus-Portable-*.exe was not generated.' }
-
-          $summary = @()
-          $summary += "### Windows Installer Integrity Checksums"
-          $summary += ""
-          $summary += "| File | Size (MB) | SHA-256 |"
-          $summary += "| --- | ---: | --- |"
-
-          $allLines = @()
-          foreach ($item in @(
-            @{ File = $setup; Out = 'release/SHA256SUMS-Setup.txt' },
-            @{ File = $portable; Out = 'release/SHA256SUMS-Portable.txt' }
-          )) {
-            $f = $item.File
-            if ($f.Length -lt 20MB) {
-              throw "File $($f.Name) is unexpectedly small ($($f.Length) bytes)."
-            }
-            $fs = [System.IO.File]::OpenRead($f.FullName)
-            $buf = New-Object byte[] 2
-            $null = $fs.Read($buf, 0, 2)
-            $fs.Close()
-            if ($buf[0] -ne 0x4D -or $buf[1] -ne 0x5A) {
-              throw "File $($f.Name) does not have a valid Windows PE (MZ) header."
-            }
-
-            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash
-            $sizeMb = [Math]::Round($f.Length / 1MB, 2)
-            $line = "$hash  $($f.Name)"
-            Set-Content -Path $item.Out -Value $line -Encoding utf8
-            $allLines += $line
-            $summary += "| ``$($f.Name)`` | $sizeMb MB | ``$hash`` |"
-            Write-Host "OK: $($f.Name) ($sizeMb MB) SHA256=$hash"
+          if ($setup.Length -lt 20MB) {
+            throw "File $($setup.Name) is unexpectedly small ($($setup.Length) bytes)."
           }
 
-          Set-Content -Path 'release/SHA256SUMS.txt' -Value ($allLines -join "`r`n") -Encoding utf8
+          $fs = [System.IO.File]::OpenRead($setup.FullName)
+          $buf = New-Object byte[] 2
+          $null = $fs.Read($buf, 0, 2)
+          $fs.Close()
+          if ($buf[0] -ne 0x4D -or $buf[1] -ne 0x5A) {
+            throw "File $($setup.Name) does not have a valid Windows PE (MZ) header."
+          }
+
+          $hash = (Get-FileHash -Path $setup.FullName -Algorithm SHA256).Hash
+          $sizeMb = [Math]::Round($setup.Length / 1MB, 2)
+          $line = "$hash  $($setup.Name)"
+          Set-Content -Path 'release/SHA256SUMS-Setup.txt' -Value $line -Encoding utf8
+          Set-Content -Path 'release/SHA256SUMS.txt' -Value $line -Encoding utf8
+          Write-Host "OK: $($setup.Name) ($sizeMb MB) SHA256=$hash"
+
+          $summary = @(
+            "### Windows Installer Integrity Checksum",
+            "",
+            "| File | Size (MB) | SHA-256 |",
+            "| --- | ---: | --- |",
+            "| ``$($setup.Name)`` | $sizeMb MB | ``$hash`` |"
+          )
           $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload Windows Setup Installer (uncompressed ZIP wrapper)
@@ -135,17 +125,6 @@ jobs:
           path: |
             release/MaktabPlus-Setup-*.exe
             release/SHA256SUMS-Setup.txt
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload Windows Portable App (uncompressed ZIP wrapper)
-        uses: actions/upload-artifact@v4
-        with:
-          name: MaktabPlus-Portable-Windows
-          path: |
-            release/MaktabPlus-Portable-*.exe
-            release/SHA256SUMS-Portable.txt
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
