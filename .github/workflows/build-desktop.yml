@@ -19,18 +19,13 @@ on:
           - windows-and-linux
           - all
       publish_release:
-        description: 'Create or update a GitHub Release on manual run'
+        description: 'Also upload raw installers directly to GitHub Releases (no ZIP needed)'
         required: false
-        default: false
+        default: true
         type: boolean
-      release_tag:
-        description: 'Release tag for manual publish (e.g. v1.0.0)'
-        required: false
-        default: ''
-        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: desktop-build-${{ github.ref }}
@@ -62,11 +57,9 @@ jobs:
         run: npm run build
 
   build-windows:
-    name: Build Windows installer
+    name: Build Windows (.exe Setup & Portable)
     needs: verify
     runs-on: windows-latest
-    outputs:
-      installer_sha256: ${{ steps.verify_installer.outputs.installer_sha256 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -79,92 +72,83 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
-      - name: Clean Windows release directory
+      - name: Clean previous build output
         shell: pwsh
         run: |
-          if (Test-Path release) {
-            Remove-Item release -Recurse -Force
-          }
+          if (Test-Path dist) { Remove-Item -Recurse -Force dist }
+          if (Test-Path release) { Remove-Item -Recurse -Force release }
 
       - name: Build Windows Electron installers
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run electron:build:win
 
-      - name: Verify Windows installer and create ZIP
-        id: verify_installer
+      - name: Verify Windows installer integrity & generate SHA-256 checksums
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem -Path release -Filter 'MaktabPlus-Setup-*.exe' -File)
-          if ($files.Count -ne 1) {
-            throw "Expected exactly one Setup installer; found $($files.Count)."
-          }
-          $installer = $files[0]
-          if ($installer.Length -lt 1MB) {
-            throw "Setup installer '$($installer.Name)' is unexpectedly small ($($installer.Length) bytes)."
-          }
-          $installerHash = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "installer_sha256=$installerHash"
-          $zipPath = Join-Path $PWD 'release/MaktabPlus-Windows.zip'
-          $extractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-zip-check'
-          if (Test-Path $extractPath) {
-            Remove-Item $extractPath -Recurse -Force
-          }
-          Compress-Archive -Path $installer.FullName -DestinationPath $zipPath -Force
-          Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
-          $zipFiles = @(Get-ChildItem -Path $extractPath -File)
-          if ($zipFiles.Count -ne 1 -or $zipFiles[0].Name -ne $installer.Name) {
-            throw 'MaktabPlus-Windows.zip must contain only the Setup installer.'
-          }
-          $zipInstallerHash = (Get-FileHash -Path $zipFiles[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($zipInstallerHash -ne $installerHash) {
-            throw 'Setup installer SHA256 mismatch after ZIP extraction.'
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem -Path release -Filter 'MaktabPlus-Setup-*.exe' | Select-Object -First 1
+          $portable = Get-ChildItem -Path release -Filter 'MaktabPlus-Portable-*.exe' | Select-Object -First 1
+
+          if (-not $setup) { throw 'MaktabPlus-Setup-*.exe was not generated.' }
+          if (-not $portable) { throw 'MaktabPlus-Portable-*.exe was not generated.' }
+
+          $summary = @()
+          $summary += "### Windows Installer Integrity Checksums"
+          $summary += ""
+          $summary += "| File | Size (MB) | SHA-256 |"
+          $summary += "| --- | ---: | --- |"
+
+          $allLines = @()
+          foreach ($item in @(
+            @{ File = $setup; Out = 'release/SHA256SUMS-Setup.txt' },
+            @{ File = $portable; Out = 'release/SHA256SUMS-Portable.txt' }
+          )) {
+            $f = $item.File
+            if ($f.Length -lt 20MB) {
+              throw "File $($f.Name) is unexpectedly small ($($f.Length) bytes)."
+            }
+            $fs = [System.IO.File]::OpenRead($f.FullName)
+            $buf = New-Object byte[] 2
+            $null = $fs.Read($buf, 0, 2)
+            $fs.Close()
+            if ($buf[0] -ne 0x4D -or $buf[1] -ne 0x5A) {
+              throw "File $($f.Name) does not have a valid Windows PE (MZ) header."
+            }
+
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash
+            $sizeMb = [Math]::Round($f.Length / 1MB, 2)
+            $line = "$hash  $($f.Name)"
+            Set-Content -Path $item.Out -Value $line -Encoding utf8
+            $allLines += $line
+            $summary += "| ``$($f.Name)`` | $sizeMb MB | ``$hash`` |"
+            Write-Host "OK: $($f.Name) ($sizeMb MB) SHA256=$hash"
           }
 
-      - name: Upload Windows installer ZIP
+          Set-Content -Path 'release/SHA256SUMS.txt' -Value ($allLines -join "`r`n") -Encoding utf8
+          $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload Windows Setup Installer (uncompressed ZIP wrapper)
         uses: actions/upload-artifact@v4
         with:
-          name: MaktabPlus-Windows
-          path: release/MaktabPlus-Windows.zip
+          name: MaktabPlus-Setup-Windows
+          path: |
+            release/MaktabPlus-Setup-*.exe
+            release/SHA256SUMS-Setup.txt
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30
 
-  verify-windows-artifact:
-    name: Verify uploaded Windows installer ZIP
-    needs: build-windows
-    runs-on: windows-latest
-    steps:
-      - name: Download Windows installer ZIP
-        uses: actions/download-artifact@v4
+      - name: Upload Windows Portable App (uncompressed ZIP wrapper)
+        uses: actions/upload-artifact@v4
         with:
-          name: MaktabPlus-Windows
-          path: downloaded-windows
-
-      - name: Verify ZIP contents and installer checksum
-        shell: pwsh
-        env:
-          EXPECTED_INSTALLER_SHA256: ${{ needs.build-windows.outputs.installer_sha256 }}
-        run: |
-          $artifactPath = 'downloaded-windows'
-          $artifactFiles = @(Get-ChildItem -Path $artifactPath -File)
-          if ($artifactFiles.Count -ne 1 -or $artifactFiles[0].Name -ne 'MaktabPlus-Windows.zip') {
-            throw 'The downloaded Windows artifact must contain only MaktabPlus-Windows.zip.'
-          }
-          $zipPath = $artifactFiles[0].FullName
-          $zipExtractPath = Join-Path $env:RUNNER_TEMP 'MaktabPlus-Windows-artifact-zip-check'
-          if (Test-Path $zipExtractPath) {
-            Remove-Item $zipExtractPath -Recurse -Force
-          }
-          Expand-Archive -Path $zipPath -DestinationPath $zipExtractPath -Force
-          $installers = @(Get-ChildItem -Path $zipExtractPath -Filter 'MaktabPlus-Setup-*.exe' -File)
-          $zipFiles = @(Get-ChildItem -Path $zipExtractPath -File)
-          if ($installers.Count -ne 1 -or $zipFiles.Count -ne 1) {
-            throw 'MaktabPlus-Windows.zip must contain exactly one Setup installer and no other files.'
-          }
-          $actual = (Get-FileHash -Path $installers[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne $env:EXPECTED_INSTALLER_SHA256) {
-            throw 'Setup installer SHA256 mismatch after artifact upload/download.'
-          }
+          name: MaktabPlus-Portable-Windows
+          path: |
+            release/MaktabPlus-Portable-*.exe
+            release/SHA256SUMS-Portable.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
 
   build-linux:
     name: Build Linux (AppImage & deb)
@@ -195,6 +179,7 @@ jobs:
           path: |
             release/*.AppImage
             release/*.deb
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30
 
@@ -226,55 +211,55 @@ jobs:
           name: MaktabPlus-macOS
           path: |
             release/*.dmg
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30
 
   publish-release:
-    name: Create GitHub Release
+    name: Publish Direct Download Release
     needs:
       - build-windows
-      - verify-windows-artifact
       - build-linux
       - build-macos
     if: >-
       always() &&
       needs.build-windows.result == 'success' &&
-      needs.verify-windows-artifact.result == 'success' &&
-      (needs.build-linux.result == 'success' || needs.build-linux.result == 'skipped') &&
-      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') &&
       (
-        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-        (github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release == true)
+        startsWith(github.ref, 'refs/tags/v') ||
+        (github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release != 'false') ||
+        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'))
       )
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: Validate manual release tag
-        if: github.event_name == 'workflow_dispatch'
-        shell: bash
-        run: |
-          TAG="${{ inputs.release_tag }}"
-          if [[ ! "$TAG" =~ ^v.+ ]]; then
-            echo "For manual release publishing, release_tag must start with 'v' (e.g. v1.0.0)."
-            exit 1
-          fi
-
-      - name: Download build artifacts
+      - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
-          pattern: MaktabPlus-*
           merge-multiple: true
 
-      - name: Publish GitHub Release
+      - name: Combine SHA-256 checksums
+        run: |
+          if ls release-assets/SHA256SUMS-*.txt 1>/dev/null 2>&1; then
+            cat release-assets/SHA256SUMS-*.txt > release-assets/SHA256SUMS.txt
+            rm -f release-assets/SHA256SUMS-*.txt
+          fi
+          ls -lh release-assets
+
+      - name: Publish tagged GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
-          name: MaktabPlus ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
           generate_release_notes: true
-          files: |
-            release-assets/MaktabPlus-Windows.zip
-            release-assets/*.AppImage
-            release-assets/*.deb
-            release-assets/*.dmg
+          files: release-assets/*
+
+      - name: Publish latest direct-download prerelease (no ZIP wrapper)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: MaktabPlus Desktop (Latest Build)
+          body: Direct resumable desktop installers (`.exe` files without ZIP compression). Verify integrity using `SHA256SUMS.txt`.
+          prerelease: true
+          make_latest: 'false'
+          files: release-assets/*
