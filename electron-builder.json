@@ -13,6 +13,7 @@
     "!node_modules/**/*"
   ],
   "asar": true,
+  "compression": "normal",
   "win": {
     "target": [
       {
@@ -29,7 +30,8 @@
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
     "shortcutName": "MaktabPlus",
-    "artifactName": "MaktabPlus-Setup-${version}.exe"
+    "artifactName": "MaktabPlus-Setup-${version}.exe",
+    "differentialPackage": false
   },
   "linux": {
     "target": [
