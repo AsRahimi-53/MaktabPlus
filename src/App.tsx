@@ -25,6 +25,7 @@ import { LibraryView } from './views/LibraryView';
 import { TextbooksStationeryView } from './views/TextbooksStationeryView';
 import { PlansTasksView } from './views/PlansTasksView';
 import { CorrespondenceView } from './views/CorrespondenceView';
+import { LessonAssistantView } from './views/LessonAssistantView';
 import { UsersSecurityView } from './views/UsersSecurityView';
 import { BackupAttachmentsView } from './views/BackupAttachmentsView';
 import { AboutSystemView } from './views/AboutSystemView';
@@ -132,6 +133,8 @@ const WorkspaceApp: React.FC = () => {
         return <PlansTasksView />;
       case 'correspondence':
         return <CorrespondenceView />;
+      case 'lessons':
+        return <LessonAssistantView />;
       case 'security':
         return <UsersSecurityView />;
       case 'backup':

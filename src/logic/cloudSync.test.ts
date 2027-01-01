@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createEmptyDatabase, initializeInstitutionDatabase } from '../db/emptyDatabase';
 import {
   decideBootSyncAction,
@@ -8,6 +10,7 @@ import {
   normalizeRemoteWorkspace,
   prepareWorkspacePayload,
   sanitizeForFirestore,
+  WORKSPACE_COLLECTION_KEYS,
 } from './cloudSync';
 
 const TEST_CERT = {
@@ -180,3 +183,20 @@ test('decideBootSyncAction prioritizes pulling on fresh device and pushing on fi
     'push',
   );
 });
+
+test('every WORKSPACE_COLLECTION_KEYS entry is permitted by firestore.rules isValidWorkspaceMap', () => {
+  const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const fnMatch = rules.match(/function isValidWorkspaceMap\(ws\)\s*\{[\s\S]*?hasOnly\(\[([\s\S]*?)\]\)/);
+  assert.ok(fnMatch, 'Expected isValidWorkspaceMap hasOnly list in firestore.rules');
+  const allowedKeys = new Set(
+    Array.from(fnMatch[1].matchAll(/'([^']+)'/g)).map((m) => m[1]),
+  );
+  const missingInRules = WORKSPACE_COLLECTION_KEYS.filter((k) => !allowedKeys.has(k));
+  const extraInRules = Array.from(allowedKeys).filter(
+    (k) => !(WORKSPACE_COLLECTION_KEYS as string[]).includes(k),
+  );
+  assert.deepEqual(missingInRules, [], `Missing keys in firestore.rules: ${missingInRules.join(', ')}`);
+  assert.deepEqual(extraInRules, [], `Unexpected extra keys in firestore.rules: ${extraInRules.join(', ')}`);
+});
+

@@ -216,7 +216,7 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-function isOfflineOrUnavailableError(error: unknown): boolean {
+export function isOfflineOrUnavailableError(error: unknown): boolean {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code).toLowerCase()

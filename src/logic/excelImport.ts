@@ -14,6 +14,7 @@ import type {
   UserAccount,
 } from '../types/schema';
 import { formatClassSectionLabel } from './classLabels';
+import { ensureHashedPassword } from './passwordSecurity';
 import { dateToShamsiISO, ensureShamsiISO, todayShamsiDateTimeISO, todayShamsiISO } from '../utils/date';
 
 export type ImportEntityKind =
@@ -1314,7 +1315,7 @@ export function parseAndValidateImportRows(
       const user: UserAccount = {
         Id: makeUid('usr', idx, usedIds),
         Username: username,
-        PasswordHash: password,
+        PasswordHash: ensureHashedPassword(password),
         RoleId: matchedRole?.Id || '',
         PersonnelId: matchedPerson?.Id || db.personnel[0]?.Id || '',
         IsActive: parseBoolCell(normalizeDigits(item.mapped.IsActive), true),

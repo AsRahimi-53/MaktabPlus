@@ -17,6 +17,7 @@ export type AppModuleKey =
   | 'textbooks'
   | 'plans'
   | 'correspondence'
+  | 'lessons'
   | 'security'
   | 'backup'
   | 'about';
@@ -1031,3 +1032,123 @@ export interface AppDatabase {
 }
 
 export type InventoryReceiptsList = InventoryReceipt[];
+
+// 19. AI Lesson Plan & Question Generator (Stored per Firebase UID, separate from offline school workspace)
+export type QuestionType =
+  | 'mcq'
+  | 'true_false'
+  | 'descriptive'
+  | 'short_answer'
+  | 'fill_blank'
+  | 'applied';
+
+export interface LessonPlanPeriod {
+  periodNumber: number;
+  durationMinutes: number;
+  title: string;
+  objectives: string[];
+  previousLessonReview: string;
+  newLessonPresentation: string;
+  teacherActivities: string[];
+  studentActivities: string[];
+  assessment: string;
+  homework: string;
+  notes?: string;
+}
+
+export interface LessonPlanInput {
+  className: string;
+  subjectName: string;
+  topic: string;
+  teachingDate: string;
+  periodCount: number;
+  periodDurationMinutes: number;
+  objectives?: string;
+  teachingMethod?: string;
+  schoolName?: string;
+  teacherName?: string;
+}
+
+export interface LessonPlanRecord {
+  id: string;
+  ownerUid: string;
+  schoolId: string;
+  schoolName: string;
+  teacherName: string;
+  className: string;
+  subjectName: string;
+  topic: string;
+  teachingDate: string;
+  periodCount: number;
+  periodDurationMinutes: number;
+  objectives: string;
+  teachingMethod: string;
+  title: string;
+  summary: string;
+  teachingAids: string[];
+  periods: LessonPlanPeriod[];
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GeneratedQuestion {
+  number: number;
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+  correctAnswer: string;
+  marks: number;
+  explanation?: string;
+}
+
+export interface QuestionGenInput {
+  className: string;
+  subjectName: string;
+  chapter: string;
+  topic: string;
+  questionCount: number;
+  questionTypes: QuestionType[];
+  teachingDate: string;
+  schoolName?: string;
+  teacherName?: string;
+}
+
+export interface QuestionSetRecord {
+  id: string;
+  ownerUid: string;
+  schoolId: string;
+  schoolName: string;
+  teacherName: string;
+  className: string;
+  subjectName: string;
+  chapter: string;
+  topic: string;
+  teachingDate: string;
+  questionTypes: QuestionType[];
+  title: string;
+  instructions: string;
+  totalMarks: number;
+  questions: GeneratedQuestion[];
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiQuotaBucketState {
+  limit: number;
+  used: number;
+  remaining: number;
+  windowStartedAt: string | null;
+  resetAt: string | null;
+  resetRemainingMs: number;
+}
+
+export interface AiQuotaSnapshot {
+  uid: string;
+  windowHours: number;
+  serverTime: string;
+  lessonPlans: AiQuotaBucketState;
+  questions: AiQuotaBucketState;
+}
+

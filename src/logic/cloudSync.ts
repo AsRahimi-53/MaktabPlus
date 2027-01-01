@@ -1,6 +1,7 @@
 import { createEmptyDatabase } from '../db/emptyDatabase';
 import type { AppDatabase, LocalActivationCertificate } from '../types/schema';
 import { repairClassSectionsData } from './classLabels';
+import { sanitizeUsersForPersistence } from './passwordSecurity';
 import { ensureAdminRoleHasLatestModules } from './permissions';
 
 export const WORKSPACE_SCHEMA_VERSION = 1;
@@ -173,6 +174,9 @@ export function prepareWorkspacePayload(
     const arr = Array.isArray(rawVal) ? rawVal : (baseEmpty[key] as unknown[]);
     cleanWorkspace[key] = arr;
   }
+
+  // Ensure user passwords are always salted & hashed before leaving the device
+  cleanWorkspace.users = sanitizeUsersForPersistence(db.users || []);
 
   // Keep workspace lean so it fits well inside Firestore's 1 MiB document limit
   cleanWorkspace.attachments = (db.attachments || []).slice(0, 100).map((att) => ({

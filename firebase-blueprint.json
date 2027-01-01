@@ -421,7 +421,7 @@
         },
         "workspace": {
           "type": "object",
-          "description": "Native Firestore Map holding all AppDatabase arrays (schools, schoolYears, users, roles, personnel, students, classes, grades, studentEvaluations, finance, etc.)"
+          "description": "Native Firestore Map holding all AppDatabase arrays (schools, schoolYears, users, roles, personnel, students, classes, grades, studentEvaluations, correspondence, finance, etc.)"
         },
         "createdAt": {
           "type": "string",
@@ -521,6 +521,125 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LessonPlan": {
+      "title": "LessonPlan",
+      "description": "Teacher-owned daily lesson plan generated via AI assistant, strictly scoped to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "schoolName": { "type": "string", "maxLength": 200 },
+        "teacherName": { "type": "string", "maxLength": 160 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "teachingDate": { "type": "string", "maxLength": 32 },
+        "periodCount": { "type": "integer" },
+        "periodDurationMinutes": { "type": "integer" },
+        "objectives": { "type": "string", "maxLength": 2000 },
+        "teachingMethod": { "type": "string", "maxLength": 500 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "teachingAids": { "type": "array" },
+        "periods": { "type": "array" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "schoolId",
+        "schoolName",
+        "teacherName",
+        "className",
+        "subjectName",
+        "topic",
+        "teachingDate",
+        "periodCount",
+        "periodDurationMinutes",
+        "objectives",
+        "teachingMethod",
+        "title",
+        "summary",
+        "teachingAids",
+        "periods",
+        "archived",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuestionSet": {
+      "title": "QuestionSet",
+      "description": "Teacher-owned standard question paper and separate answer key generated via AI assistant, strictly scoped to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "schoolName": { "type": "string", "maxLength": 200 },
+        "teacherName": { "type": "string", "maxLength": 160 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "chapter": { "type": "string", "maxLength": 200 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "teachingDate": { "type": "string", "maxLength": 32 },
+        "questionTypes": { "type": "array" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "instructions": { "type": "string", "maxLength": 2000 },
+        "totalMarks": { "type": "number" },
+        "questions": { "type": "array" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "schoolId",
+        "schoolName",
+        "teacherName",
+        "className",
+        "subjectName",
+        "chapter",
+        "topic",
+        "teachingDate",
+        "questionTypes",
+        "title",
+        "instructions",
+        "totalMarks",
+        "questions",
+        "archived",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiTeacherUsage": {
+      "title": "AiTeacherUsage",
+      "description": "Mirrored per-UID AI usage snapshot for UI sync (authoritative 23h limits of 6 plans and 5 question sets are enforced server-side).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lessonPlanUsed": { "type": "integer" },
+        "lessonPlanWindowStartedAt": { "type": "string", "maxLength": 64 },
+        "lessonPlanResetAt": { "type": "string", "maxLength": 64 },
+        "questionUsed": { "type": "integer" },
+        "questionWindowStartedAt": { "type": "string", "maxLength": 64 },
+        "questionResetAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "lessonPlanUsed",
+        "lessonPlanWindowStartedAt",
+        "lessonPlanResetAt",
+        "questionUsed",
+        "questionWindowStartedAt",
+        "questionResetAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -547,6 +666,18 @@
     "/daily_record_batches/{batchId}": {
       "schema": { "$ref": "#/entities/DailyRecordBatch" },
       "description": "Single-document per class/date batch records minimizing Firestore write operations."
+    },
+    "/lesson_plans/{planId}": {
+      "schema": { "$ref": "#/entities/LessonPlan" },
+      "description": "Teacher-owned daily lesson plans strictly restricted to ownerUid == request.auth.uid."
+    },
+    "/question_sets/{setId}": {
+      "schema": { "$ref": "#/entities/QuestionSet" },
+      "description": "Teacher-owned standard question papers and answer keys strictly restricted to ownerUid == request.auth.uid."
+    },
+    "/ai_teacher_usage/{uid}": {
+      "schema": { "$ref": "#/entities/AiTeacherUsage" },
+      "description": "Per-UID mirrored AI usage state for cross-device visibility alongside server-side enforcement."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

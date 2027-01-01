@@ -954,9 +954,9 @@ export const LicenseGateView: React.FC = () => {
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
                 {tri(
-                  'د Demo اکاونټ (admin / admin) له لارې نمونه يي معلوماتو ته یوازې د لیدلو په حالت کې داخل شئ — تغیرات نشي راتلای.',
-                  'از طریق اکانت Demo (admin / admin) وارد بخش نمونه‌ای شوید — فقط حالت مشاهده و بدون تغییر.',
-                  'Enter the read-only sample workspace with admin / admin credentials — no edits allowed.',
+                  'د Demo اکاونټ له لارې نمونه يي معلوماتو ته یوازې د لیدلو په حالت کې داخل شئ — تغیرات نشي راتلای.',
+                  'از طریق اکانت Demo وارد بخش نمونه‌ای شوید — فقط حالت مشاهده و بدون تغییر.',
+                  'Enter the read-only sample workspace to preview the system — no edits allowed.',
                 )}
               </p>
             </div>
@@ -967,7 +967,7 @@ export const LicenseGateView: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-lg border border-[#0B3B66]/25 bg-[#0B3B66] px-4 py-2 text-xs font-semibold text-white hover:bg-[#082B4C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Eye className="w-4 h-4 text-[#DFB13E]" />
-              <span>{tri('Demo اکاونټ (admin / admin)', 'اکانت Demo (admin / admin)', 'Demo Account (admin / admin)')}</span>
+              <span>{tri('Demo اکاونټ', 'اکانت Demo', 'Demo Account')}</span>
             </button>
           </div>
 

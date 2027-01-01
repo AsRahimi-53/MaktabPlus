@@ -17,6 +17,7 @@ export type ModuleKey =
   | 'textbooks'
   | 'plans'
   | 'correspondence'
+  | 'lessons'
   | 'security'
   | 'backup'
   | 'about';
@@ -178,6 +179,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       textbooks: 'درسي کتابونه او قرطاسیه',
       plans: 'پلانونه او دندې',
       correspondence: 'صادره او وارده مکتوبونه',
+      lessons: 'درسي پلان او پوښتنې',
       security: 'کاروونکي او امنیت',
       backup: 'بیک اپ او ضمایم',
       about: 'د سيستم په اړه معلومات',
@@ -287,6 +289,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       textbooks: 'کتب درسی و قرطاسیه',
       plans: 'پلان‌ها و وظایف',
       correspondence: 'مکتوب‌های صادره و وارده',
+      lessons: 'پلان درسی و سوالات',
       security: 'کاربران و امنیت',
       backup: 'بکاپ و ضمایم',
       about: 'معلومات درباره سیستم',
@@ -396,6 +399,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       textbooks: 'Textbooks & Stationery',
       plans: 'Plans & Tasks',
       correspondence: 'Letters & Documents',
+      lessons: 'Lesson Plans & Questions',
       security: 'Users & Security',
       backup: 'Backup & Attachments',
       about: 'About System',

@@ -103,6 +103,11 @@ export const MODULE_SUBMENUS: Partial<Record<AppModuleKey, SubMenuItem[]>> = {
     { id: 'documents', label: { ps: 'نور اسناد او مصوبې', fa: 'سایر اسناد و مصوبات', en: 'Other Documents' } },
     { id: 'reports', label: { ps: 'راپورونه او تعقیب', fa: 'گزارش‌ها و تعقیب', en: 'Reports & Tracking' } },
   ],
+  lessons: [
+    { id: 'lessonPlan', label: { ps: 'ورځنی درسي پلان', fa: 'پلان درسی روزانه', en: 'Daily Lesson Plan' } },
+    { id: 'questions', label: { ps: 'معیاري پوښتنې', fa: 'سوالات معیاری', en: 'Question Generator' } },
+    { id: 'archive', label: { ps: 'آرشیف او مدیریت', fa: 'آرشیف و مدیریت', en: 'Archive & Saved' } },
+  ],
   security: [
     { id: 'users', label: { ps: 'کاروونکي', fa: 'کاربران', en: 'Users' } },
     { id: 'roles', label: { ps: 'رولونه او صلاحیتونه', fa: 'نقش‌ها و صلاحیت‌ها', en: 'Roles & Permissions' } },

@@ -17,6 +17,7 @@ export const ALL_MODULE_KEYS: AppModuleKey[] = [
   'textbooks',
   'plans',
   'correspondence',
+  'lessons',
   'security',
   'backup',
   'about',

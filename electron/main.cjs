@@ -30,16 +30,25 @@ let staticServer = null;
 let mainWindow = null;
 
 function createDistServer(distDir) {
+  const resolvedDist = path.resolve(distDir);
   return http.createServer((req, res) => {
     const reqUrl = new URL(req.url || '/', `http://localhost:${FIXED_PORT}`);
-    let relPath = decodeURIComponent(reqUrl.pathname);
+    let relPath = '/';
+    try {
+      relPath = decodeURIComponent(reqUrl.pathname);
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad Request');
+      return;
+    }
     if (relPath === '/') relPath = '/index.html';
 
-    const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
-    let filePath = path.join(distDir, safePath);
+    const safeRel = path.normalize(relPath).replace(/^([/\\]|(\.\.[/\\]))+/, '');
+    let filePath = path.resolve(resolvedDist, safeRel);
+    const isInsideDist = filePath === resolvedDist || filePath.startsWith(resolvedDist + path.sep);
 
-    if (!filePath.startsWith(distDir) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-      filePath = path.join(distDir, 'index.html');
+    if (!isInsideDist || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(resolvedDist, 'index.html');
     }
 
     const ext = path.extname(filePath).toLowerCase();
@@ -48,6 +57,7 @@ function createDistServer(distDir) {
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Cache-Control': noCache ? 'no-cache' : 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
     });
     fs.createReadStream(filePath).pipe(res);
   });
@@ -114,12 +124,16 @@ async function createMainWindow() {
     if (
       url.startsWith('http://localhost:') ||
       url.startsWith('http://127.0.0.1:') ||
+      url.startsWith('https://accounts.google.com/') ||
+      url.startsWith('https://decoded-reality-jn2tx.firebaseapp.com/') ||
       url.startsWith('blob:') ||
       url === 'about:blank'
     ) {
       return { action: 'allow' };
     }
-    void shell.openExternal(url);
+    if (url.startsWith('https://') || url.startsWith('http://')) {
+      void shell.openExternal(url);
+    }
     return { action: 'deny' };
   });
 

@@ -3,18 +3,18 @@
 @layer base {
   html {
     font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    font-size: 17px;
+    font-size: 15.5px;
   }
 
   @media screen and (min-width: 1024px) {
     html {
-      font-size: 18.5px;
+      font-size: 16px;
     }
   }
 
   @media screen and (min-width: 1440px) {
     html {
-      font-size: 19.5px;
+      font-size: 16.5px;
     }
   }
 
@@ -34,23 +34,23 @@
 
 @media screen {
   #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-\[10px\] {
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     line-height: 1.4;
   }
 
   #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-\[11px\] {
-    font-size: 0.84rem;
-    line-height: 1.45;
+    font-size: 0.76rem;
+    line-height: 1.42;
   }
 
   #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-xs {
-    font-size: 0.85rem;
+    font-size: 0.79rem;
     line-height: 1.45;
   }
 
   #root :not([data-idcard-face="true"]):not([data-idcard-face="true"] *):not(.single-page-sheet):not(.single-page-sheet *).text-sm {
-    font-size: 0.95rem;
-    line-height: 1.5;
+    font-size: 0.88rem;
+    line-height: 1.48;
   }
 }
 
@@ -136,5 +136,21 @@
   .idcards-print-page:last-child {
     break-after: auto;
     page-break-after: auto;
+  }
+  body[data-print-lesson-plan="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-lesson-plan="true"] > .lesson-plan-print-portal {
+    display: block !important;
+  }
+  body[data-print-question-paper="true"] > #root {
+    display: none !important;
+  }
+  body[data-print-question-paper="true"] > .question-paper-print-portal {
+    display: block !important;
+  }
+  .lesson-answer-key-page {
+    break-before: page;
+    page-break-before: always;
   }
 }

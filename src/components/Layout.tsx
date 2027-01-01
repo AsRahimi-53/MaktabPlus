@@ -27,6 +27,7 @@ import {
   ScrollText,
   Search,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   Users,
   Wallet,
@@ -80,6 +81,7 @@ const NAV_GROUPS: {
       { key: 'timetable', icon: CalendarClock },
       { key: 'attendance', icon: ClipboardCheck },
       { key: 'exams', icon: CheckSquare },
+      { key: 'lessons', icon: Sparkles },
     ],
   },
   {
@@ -152,10 +154,27 @@ export const Layout: React.FC<LayoutProps> = ({
   const [activeHitIndex, setActiveHitIndex] = useState(0);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const currentSubTab = activeSubTabs[activeModule] || '';
+
+  const scrollToTop = () => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+    mainRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  };
 
   useEffect(() => {
     setExpandedModules((prev) => (prev[activeModule] ? prev : { ...prev, [activeModule]: true }));
   }, [activeModule]);
+
+  useEffect(() => {
+    scrollToTop();
+  }, [activeModule, currentSubTab]);
 
   const schoolName = db?.schools[0]?.Name || t.appName;
   const formattedToday = useMemo(() => formatHeaderDate(new Date(), lang), [lang]);
@@ -308,6 +327,7 @@ export const Layout: React.FC<LayoutProps> = ({
                           if (!hasSubMenus) {
                             onSelectModule(key);
                             setMobileMenuOpen(false);
+                            scrollToTop();
                             return;
                           }
                           if (mobileMenuOpen) {
@@ -322,10 +342,12 @@ export const Layout: React.FC<LayoutProps> = ({
                               setExpandedModules((prev) => ({ ...prev, [key]: false }));
                             } else {
                               onSelectModule(key);
+                              scrollToTop();
                             }
                           } else {
                             setExpandedModules((prev) => ({ ...prev, [key]: true }));
                             onSelectModule(key);
+                            scrollToTop();
                           }
                         }}
                         className={`w-full flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
@@ -369,6 +391,7 @@ export const Layout: React.FC<LayoutProps> = ({
                                 onClick={() => {
                                   navigateTo(key, sub.id);
                                   setMobileMenuOpen(false);
+                                  scrollToTop();
                                 }}
                                 className={`w-full flex items-center justify-start gap-2 rounded-md px-3 py-2 text-[0.875rem] transition-colors text-start cursor-pointer ${
                                   subActive
@@ -412,12 +435,21 @@ export const Layout: React.FC<LayoutProps> = ({
             <div className="text-sm font-semibold text-white truncate">
               {currentUser?.Username || 'admin'}
             </div>
-            <div className="text-xs text-sky-200/80 truncate">
-              {isDemoMode
-                ? tri('Demo (یوازې کتنه)', 'Demo (فقط مشاهده)', 'Demo (Read-Only)')
-                : isOnline
-                  ? t.onlineBadge
-                  : t.offlineBadge}
+            <div className="text-xs text-sky-200/80 truncate flex items-center gap-1.5">
+              {isDemoMode ? (
+                tri('Demo (یوازې کتنه)', 'Demo (فقط مشاهده)', 'Demo (Read-Only)')
+              ) : isOnline ? (
+                t.onlineBadge
+              ) : (
+                <span
+                  role="status"
+                  title={t.offlineBadge}
+                  aria-label={t.offlineBadge}
+                  className="inline-flex items-center text-amber-300"
+                >
+                  <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              )}
             </div>
           </div>
           <button
@@ -795,7 +827,7 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8 max-w-[1440px] w-full mx-auto">
+        <main ref={mainRef} className="flex-1 px-4 py-6 lg:px-8 max-w-[1440px] w-full mx-auto">
           <div className="hidden print:flex items-center justify-between border-b border-slate-300 pb-3 mb-5">
             <div>
               <div className="text-xs font-semibold text-teal-800">{schoolName}</div>
@@ -874,9 +906,9 @@ export const Layout: React.FC<LayoutProps> = ({
                 <Eye className="w-4 h-4 text-[#0B3B66] shrink-0" />
                 <span>
                   {tri(
-                    'Demo حالت (یوازې کتنه) — دلته نمونه يي معلومات دي او هېڅ تغیرات، ثبت، سمون یا حذف نشي راتلای. (اکاونټ: admin / admin)',
-                    'حالت Demo (فقط مشاهده) — معلومات نمونه‌ای است و هیچ تغییر، ثبت یا حذفی ممکن نیست. (اکانت: admin / admin)',
-                    'Demo Preview Mode (Read-Only) — Sample school data is displayed. Adding, editing, or deleting records is disabled. (Account: admin / admin)',
+                    'Demo حالت (یوازې کتنه) — دلته نمونه يي معلومات دي او هېڅ تغیرات، ثبت، سمون یا حذف نشي راتلای.',
+                    'حالت Demo (فقط مشاهده) — معلومات نمونه‌ای است و هیچ تغییر، ثبت یا حذفی ممکن نیست.',
+                    'Demo Preview Mode (Read-Only) — Sample school data is displayed. Adding, editing, or deleting records is disabled.',
                   )}
                 </span>
               </div>
@@ -935,9 +967,14 @@ export const Layout: React.FC<LayoutProps> = ({
         </main>
 
         {!isOnline && (
-          <div className="fixed bottom-4 start-4 z-50 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 shadow-sm">
-            <WifiOff className="w-3.5 h-3.5 text-amber-700" />
-            <span>{t.offlineBadge}</span>
+          <div
+            role="status"
+            data-testid="offline-status-icon"
+            title={t.offlineBadge}
+            aria-label={t.offlineBadge}
+            className="fixed bottom-4 start-4 z-50 flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-700 shadow-sm no-print"
+          >
+            <WifiOff className="w-4 h-4" aria-hidden="true" />
           </div>
         )}
       </div>

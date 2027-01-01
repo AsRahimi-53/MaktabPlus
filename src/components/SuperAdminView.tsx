@@ -231,9 +231,9 @@ export const SuperAdminView: React.FC = () => {
       } else if (code === 'providerDisabled') {
         setAuthError(
           tri(
-            'په Firebase Console کې Email/Password ننوتل فعال کړئ (Authentication -> Sign-in method -> Email/Password).',
-            'در Firebase Console گزینه Email/Password را فعال کنید.',
-            'Enable Email/Password sign-in provider in Firebase Console.',
+            'د ایمیل او پټنوم ننوتلو خدمت دا مهال فعال نه دی.',
+            'سرویس ورود با ایمیل و رمز عبور فعلاً فعال نیست.',
+            'Email/Password sign-in is currently not enabled.',
           ),
         );
       } else {

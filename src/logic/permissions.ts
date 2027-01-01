@@ -41,6 +41,7 @@ export function getDefaultRoleAccess(roleId: string): {
         'library',
         'textbooks',
         'plans',
+        'lessons',
       ],
       readOnlyModules: ['dashboard'],
       restrictions: {
@@ -124,6 +125,9 @@ export function resolveEffectiveUserAccess(
   }
   if (user.RoleId === 'role-admin' && !validModules.includes('correspondence')) {
     validModules.push('correspondence');
+  }
+  if ((user.RoleId === 'role-admin' || user.RoleId === 'role-teacher') && !validModules.includes('lessons')) {
+    validModules.push('lessons');
   }
   const allowedModules: AppModuleKey[] =
     validModules.length > 0 ? validModules : ['dashboard', 'about'];
@@ -470,6 +474,7 @@ export function ensureAdminRoleHasLatestModules(roles: Role[]): Role[] {
         ...role.AllowedModules.filter((m) => ALL_MODULE_KEYS.includes(m)),
         'idcards',
         'correspondence',
+        'lessons',
         'about',
       ]),
     );

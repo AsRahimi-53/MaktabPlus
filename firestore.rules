@@ -338,6 +338,7 @@ service cloud.firestore {
           'planProgress',
           'tasks',
           'taskFollowUps',
+          'correspondence',
           'roles',
           'permissions',
           'rolePermissions',
@@ -356,7 +357,8 @@ service cloud.firestore {
         && ws.roles is list && ws.roles.size() <= 50
         && ws.students is list && ws.students.size() <= 10000
         && ws.personnel is list && ws.personnel.size() <= 2000
-        && (!('studentEvaluations' in ws) || (ws.studentEvaluations is list && ws.studentEvaluations.size() <= 10000));
+        && (!('studentEvaluations' in ws) || (ws.studentEvaluations is list && ws.studentEvaluations.size() <= 10000))
+        && (!('correspondence' in ws) || (ws.correspondence is list && ws.correspondence.size() <= 10000));
     }
 
     function isValidSchoolWorkspace(data) {
@@ -684,6 +686,249 @@ service cloud.firestore {
     // Connection check document (explicit deny prevents accidental open reads)
     match /test/connection {
       allow read, write: if false;
+    }
+
+    // Validation blueprint: LessonPlan (teacher-owned per Firebase UID)
+    function isValidLessonPlan(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'schoolId',
+          'schoolName',
+          'teacherName',
+          'className',
+          'subjectName',
+          'topic',
+          'teachingDate',
+          'periodCount',
+          'periodDurationMinutes',
+          'objectives',
+          'teachingMethod',
+          'title',
+          'summary',
+          'teachingAids',
+          'periods',
+          'archived',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'schoolId',
+          'schoolName',
+          'teacherName',
+          'className',
+          'subjectName',
+          'topic',
+          'teachingDate',
+          'periodCount',
+          'periodDurationMinutes',
+          'objectives',
+          'teachingMethod',
+          'title',
+          'summary',
+          'teachingAids',
+          'periods',
+          'archived',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.schoolId is string && data.schoolId.size() <= 128
+        && data.schoolName is string && data.schoolName.size() <= 200
+        && data.teacherName is string && data.teacherName.size() <= 160
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 120
+        && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 160
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 240
+        && data.teachingDate is string && data.teachingDate.size() <= 32
+        && data.periodCount is int && data.periodCount >= 1 && data.periodCount <= 8
+        && data.periodDurationMinutes is int && data.periodDurationMinutes >= 15 && data.periodDurationMinutes <= 180
+        && data.objectives is string && data.objectives.size() <= 2000
+        && data.teachingMethod is string && data.teachingMethod.size() <= 500
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 260
+        && data.summary is string && data.summary.size() <= 2000
+        && data.teachingAids is list && data.teachingAids.size() <= 40
+        && data.periods is list && data.periods.size() >= 1 && data.periods.size() <= 8
+        && data.archived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: QuestionSet (teacher-owned per Firebase UID)
+    function isValidQuestionSet(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'schoolId',
+          'schoolName',
+          'teacherName',
+          'className',
+          'subjectName',
+          'chapter',
+          'topic',
+          'teachingDate',
+          'questionTypes',
+          'title',
+          'instructions',
+          'totalMarks',
+          'questions',
+          'archived',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'schoolId',
+          'schoolName',
+          'teacherName',
+          'className',
+          'subjectName',
+          'chapter',
+          'topic',
+          'teachingDate',
+          'questionTypes',
+          'title',
+          'instructions',
+          'totalMarks',
+          'questions',
+          'archived',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.schoolId is string && data.schoolId.size() <= 128
+        && data.schoolName is string && data.schoolName.size() <= 200
+        && data.teacherName is string && data.teacherName.size() <= 160
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 120
+        && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 160
+        && data.chapter is string && data.chapter.size() <= 200
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 240
+        && data.teachingDate is string && data.teachingDate.size() <= 32
+        && data.questionTypes is list && data.questionTypes.size() >= 1 && data.questionTypes.size() <= 10
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 260
+        && data.instructions is string && data.instructions.size() <= 2000
+        && data.totalMarks is number && data.totalMarks >= 0 && data.totalMarks <= 1000
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 40
+        && data.archived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: AiTeacherUsage (mirrored UI snapshot; server enforces authoritative quota)
+    function isValidAiTeacherUsage(data) {
+      return data.keys().hasAll([
+          'uid',
+          'lessonPlanUsed',
+          'lessonPlanWindowStartedAt',
+          'lessonPlanResetAt',
+          'questionUsed',
+          'questionWindowStartedAt',
+          'questionResetAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'lessonPlanUsed',
+          'lessonPlanWindowStartedAt',
+          'lessonPlanResetAt',
+          'questionUsed',
+          'questionWindowStartedAt',
+          'questionResetAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.lessonPlanUsed is int && data.lessonPlanUsed >= 0 && data.lessonPlanUsed <= 6
+        && data.lessonPlanWindowStartedAt is string && data.lessonPlanWindowStartedAt.size() <= 64
+        && data.lessonPlanResetAt is string && data.lessonPlanResetAt.size() <= 64
+        && data.questionUsed is int && data.questionUsed >= 0 && data.questionUsed <= 5
+        && data.questionWindowStartedAt is string && data.questionWindowStartedAt.size() <= 64
+        && data.questionResetAt is string && data.questionResetAt.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    match /lesson_plans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId) && (
+        !exists(/databases/$(database)/documents/lesson_plans/$(planId)) ||
+        existing().ownerUid == request.auth.uid
+      );
+      allow list: if isSignedIn()
+        && request.query.limit <= 100
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(planId)
+        && isValidLessonPlan(incoming())
+        && incoming().id == planId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(planId)
+        && isValidLessonPlan(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isSignedIn()
+        && isValidId(planId)
+        && existing().ownerUid == request.auth.uid;
+    }
+
+    match /question_sets/{setId} {
+      allow get: if isSignedIn() && isValidId(setId) && (
+        !exists(/databases/$(database)/documents/question_sets/$(setId)) ||
+        existing().ownerUid == request.auth.uid
+      );
+      allow list: if isSignedIn()
+        && request.query.limit <= 100
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(setId)
+        && isValidQuestionSet(incoming())
+        && incoming().id == setId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(setId)
+        && isValidQuestionSet(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isSignedIn()
+        && isValidId(setId)
+        && existing().ownerUid == request.auth.uid;
+    }
+
+    match /ai_teacher_usage/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidAiTeacherUsage(incoming())
+        && incoming().uid == uid
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidAiTeacherUsage(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

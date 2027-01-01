@@ -1,5 +1,6 @@
 import type { AppDatabase } from '../types/schema';
 import { todayShamsiDateTimeISO } from '../utils/date';
+import { sanitizeUsersForPersistence } from './passwordSecurity';
 
 export interface BackupEnvelope {
   format: 'MaktabPlusBackup' | 'MaktabProBackup';
@@ -51,7 +52,11 @@ export function serializeBackup(
   db: AppDatabase,
   options: { encrypt?: boolean; passphrase?: string; createdAt?: string } = {},
 ): { jsonString: string; byteSize: number } {
-  const rawJson = JSON.stringify(db);
+  const safeDb: AppDatabase = {
+    ...db,
+    users: sanitizeUsersForPersistence(db.users || []),
+  };
+  const rawJson = JSON.stringify(safeDb);
   const checksum = computeChecksum(rawJson);
   const encrypted = Boolean(options.encrypt && options.passphrase);
   const payload = encrypted
@@ -97,7 +102,11 @@ export function deserializeBackup(
     if (!Array.isArray(db.schools) || !Array.isArray(db.students) || !Array.isArray(db.personnel)) {
       return { ok: false, error: 'INCOMPLETE_SCHEMA' };
     }
-    return { ok: true, db };
+    const safeDb: AppDatabase = {
+      ...db,
+      users: Array.isArray(db.users) ? sanitizeUsersForPersistence(db.users) : [],
+    };
+    return { ok: true, db: safeDb };
   } catch {
     return { ok: false, error: 'PARSE_ERROR' };
   }

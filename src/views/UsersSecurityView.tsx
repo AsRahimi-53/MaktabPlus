@@ -19,6 +19,7 @@ import { getSubMenuLabel, MODULE_SUBMENUS } from '../logic/navigation';
 import { generateStaffInviteCode } from '../logic/licensing';
 import { formatClassSectionLabel } from '../logic/classLabels';
 import { formatShamsiDateTime, todayShamsiDateTimeISO } from '../utils/date';
+import { ensureHashedPassword } from '../logic/passwordSecurity';
 import type { ActivityLog, AppModuleKey, Role, UserAccessRestrictions, UserAccount } from '../types/schema';
 
 interface UserFormState {
@@ -362,7 +363,7 @@ export const UsersSecurityView: React.FC = () => {
                   ...u,
                   Username: uname,
                   PasswordHash: userForm.PasswordHash.trim()
-                    ? userForm.PasswordHash.trim()
+                    ? ensureHashedPassword(userForm.PasswordHash.trim())
                     : u.PasswordHash,
                   RoleId: userForm.RoleId,
                   PersonnelId: userForm.PersonnelId,
@@ -403,7 +404,7 @@ export const UsersSecurityView: React.FC = () => {
             {
               Id: id,
               Username: uname,
-              PasswordHash: userForm.PasswordHash.trim(),
+              PasswordHash: ensureHashedPassword(userForm.PasswordHash.trim()),
               RoleId: userForm.RoleId,
               PersonnelId: userForm.PersonnelId,
               IsActive: userForm.IsActive,

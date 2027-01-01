@@ -67,6 +67,12 @@ import {
   type SyncMetadata,
 } from '../logic/cloudSync';
 import {
+  ensureHashedPassword,
+  isHashedPassword,
+  sanitizeUsersForPersistence,
+  verifyPassword,
+} from '../logic/passwordSecurity';
+import {
   buildBatchScopeKey,
   buildContinuousEvalBatch,
   buildPersonnelAttendanceBatch,
@@ -1327,12 +1333,16 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setDb((prev) => {
         if (!prev) return prev;
         const { nextDb, yearId } = initializeInstitutionDatabase(prev, input);
+        const securedDb: AppDatabase = {
+          ...nextDb,
+          users: sanitizeUsersForPersistence(nextDb.users),
+        };
         setActiveYearId(yearId);
         setIsLocked(true);
         setBypassOnboardingToLogin(false);
-        void saveOfflineDatabase(nextDb, scopeKey);
-        scheduleCloudPush(nextDb, true);
-        return nextDb;
+        void saveOfflineDatabase(securedDb, scopeKey);
+        scheduleCloudPush(securedDb, true);
+        return securedDb;
       });
     },
     [isDemoMode, isLicenseExpired, scopeKey, scheduleCloudPush],
@@ -1581,7 +1591,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           (u) =>
             u.IsActive &&
             u.Username.toLowerCase() === username.trim().toLowerCase() &&
-            u.PasswordHash === password,
+            verifyPassword(u.PasswordHash, password).ok,
         );
 
       let found = findMatchingUser(activeDb);
@@ -1648,15 +1658,22 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           Timestamp: todayShamsiDateTimeISO(),
           Details: `User ${found!.Username} signed in`,
         };
+        const hadLegacyPasswords = prev.users.some(
+          (u) => Boolean(u.PasswordHash) && !isHashedPassword(u.PasswordHash),
+        );
+        const nextUsers = (hadLegacyPasswords
+          ? sanitizeUsersForPersistence(prev.users)
+          : prev.users
+        ).map((u) =>
+          u.Id === found!.Id ? { ...u, LastLogin: todayShamsiDateTimeISO() } : u,
+        );
         const next: AppDatabase = {
           ...prev,
-          users: prev.users.map((u) =>
-            u.Id === found!.Id ? { ...u, LastLogin: todayShamsiDateTimeISO() } : u,
-          ),
+          users: nextUsers,
           activityLogs: [log, ...prev.activityLogs].slice(0, 500),
         };
         void saveOfflineDatabase(next, targetScope);
-        scheduleCloudPush(next, false);
+        scheduleCloudPush(next, hadLegacyPasswords);
         return next;
       });
       return { ok: true };
@@ -1702,11 +1719,12 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       const newUserId = uid('usr');
       const now = todayShamsiDateTimeISO();
+      const hashedPassword = ensureHashedPassword(input.password);
       const newUser: UserAccount = isFirstAccount
         ? {
             Id: newUserId,
             Username: input.username.trim(),
-            PasswordHash: input.password,
+            PasswordHash: hashedPassword,
             RoleId: 'role-admin',
             PersonnelId: '',
             IsActive: true,
@@ -1720,7 +1738,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           ? {
               Id: newUserId,
               Username: input.username.trim(),
-              PasswordHash: input.password,
+              PasswordHash: hashedPassword,
               RoleId: 'role-teacher',
               PersonnelId: '',
               IsActive: true,
@@ -1740,7 +1758,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           : {
               Id: newUserId,
               Username: input.username.trim(),
-              PasswordHash: input.password,
+              PasswordHash: hashedPassword,
               RoleId: 'role-viewer',
               PersonnelId: '',
               IsActive: true,
